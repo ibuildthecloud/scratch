@@ -1,0 +1,6 @@
+#!/bin/rc
+# start.rc: the Luau runtime, as the app. appdir starts uitree with this,
+# in the app directory, with a skeleton Linux root at #L (luauhost is a
+# static Linux program; the root gives it Plan 9's namespace at /9).
+ui=/9/mnt/ui
+exec ./.appdir/luau/luauhost .appdir/luau/runtime/init.luau

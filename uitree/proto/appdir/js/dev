@@ -1,0 +1,24 @@
+#!/bin/sh
+# dev DIR COMMAND: send a command to the running JavaScript app in DIR, and
+# print its answer. The runtime polls DIR/.appdir/ctl.
+#
+#	save	the live window, less what the app makes, into view/
+#	reset	make the window the view again (undo live experiments)
+#	reload	load app.js again
+#	model	print the window the app wants, as a document
+#	eval JS	run JS in the app (app is the API): an expression's value, or
+#		statements
+set -eu
+[ $# -ge 2 ] || { sed -n '2,12p' "$0" >&2; exit 2; }
+dir=$1; shift
+out=$dir/.appdir/out
+rm -f "$out"
+printf '%s\n' "$*" >"$dir/.appdir/ctl"
+i=0
+while [ ! -f "$out" ]; do
+	i=$((i + 1))
+	[ $i -lt 100 ] || { echo "dev: no answer (is the app running?)" >&2; rm -f "$dir/.appdir/ctl"; exit 1; }
+	sleep 0.1
+done
+cat "$out"
+rm -f "$out"

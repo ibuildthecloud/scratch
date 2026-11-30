@@ -428,6 +428,32 @@ restart checked that it all comes back.
    stopping one, refuses to take a live run's mount, and clears a dead
    one.
 
+## Part 4: live data from another 9P server (discobox)
+
+`examples/discobox` shows discobox sandboxes from
+[dbx9p](../../../dbx9p), a 9P server mounted into the app with
+`uitree -m` (from the `mounts` file). The full notes are in
+[dbx9p/NOTES.md](../../../dbx9p/NOTES.md).
+
+1. **Two 9P trees and rc are enough.** A `watch` script reads the
+   server's `events` and writes `$ui`. Handlers write the server's `ctl`.
+   Nothing updates the UI by hand after an action: the new state comes
+   back as an event.
+2. **The runner needed a long-running program** (`watch`) next to the
+   handlers, which only run when the window sends an event.
+3. **Runtime data needed keeping out of `tree`** (Part 2, item 2). The
+   `live` file lists `PATH PROP` pairs the save leaves out. It's a
+   workaround; a uitree-level split of design from state would replace
+   it.
+4. **Part 1, item 1 hit again.** `watch` writing `ctl` one `echo` at a
+   time split a here-value. Any long-running writer has to collect its
+   output and write it once.
+5. **9umount refuses mounts outside `$HOME`, even your own,** because it
+   looks for a `name=` option that the kernel now shows as `uname=`.
+   Keep `$APPDIR_MNT` under home.
+6. **The `list` row template** turns a server's TSV file straight into
+   rows, but it can't style rows by their values.
+
 ## What worked well
 
 - Mounting `$ui` and using plain shell (`echo`, `cat`, a `while read`
@@ -440,3 +466,85 @@ restart checked that it all comes back.
   every client.
 - Live edits show up in under a frame, and the saved `tree` reads like
   hand-written source.
+
+## Part 5: the JavaScript runtime
+
+`js/` runs an app as one Node process in h9 (Alpine's, at `#L`): one event
+loop instead of a process per event, and a window derived from the view
+definition, view state and data instead of saved from what it shows.
+`examples/disco` ports agentui's sidebar, title bar and terminal bridge.
+
+1. **Node works in h9 as is.** Blocking reads of `events` and `trace`
+   (each holds one libuv thread, so `UV_THREADPOOL_SIZE=64`),
+   `child_process` with inherited fds (the terminal bridge's two `cat`s),
+   and mtimes on the app directory. Node prints
+   `pthread_getschedparam failed: 38` now and then: h9 doesn't have that
+   call, and nothing breaks.
+2. **A refused write's text is lost here too.** Node sees `ENOENT` or
+   `EIO`. The runtime reads `trace` for the text, and retries a refused
+   batch one line at a time so the rest applies.
+3. **A file being saved can be read half-written** through h9's mapping
+   of the app directory. A truncated `view/main.ui` parses, and would
+   delete half the window and make it again. The runtime applies a file
+   only once two polls 250 ms apart read the same text.
+4. **Two runtimes on one directory** (a test host left running) each
+   reloaded on every change and answered each other's dev commands. Each
+   run now writes its id to `.appdir/run`, and a runtime that sees
+   another's id stops.
+5. **The diff needs the types' descriptors.** A prop that goes away has to
+   be set back to its default, and a bare word that goes away is `off`
+   only if it's a flag. Variants and sizes have no "off", so the node is
+   made again. Both come from `$ui/types/T/spec`.
+6. **`save` has to know what a binding owns.** A binding that toggles one
+   style word (`hidden`) owns that word, not the node's style, or a live
+   style edit on that node is lost on save.
+7. **Effects need memoized inputs.** The terminal bridge depended on the
+   selected sandbox's details, so a tag change restarted it. `derive`
+   (a value that only "changes" when it's different) fixes that.
+8. **A design review found that the copy of the window drifted** (the
+   runtime diffs against what it last wrote). Its worst case: the
+   approval dialog's form kept the user's last picks (scope, lifetime,
+   deny) into the next request, because the runtime's copy still said
+   "approve, requested routes", so nothing was written. Now props the
+   user changes belong to the window unless a binding controls them,
+   events update the copy, `reset` remakes a form, a refusal reads the
+   window back, overlay verbs go out after the window is written, effects
+   run after it, and the terminal bridge is a resource kept by identity
+   (and by its node's life), not by its code's text.
+9. **ES modules.** The runtime and the apps are ES modules (`package.json`
+   with `"type": "module"`). ES modules can't be dropped from Node's
+   cache, so hot reload imports `app.js?v=N`, and a resolve hook passes
+   `?v=N` on to every module the app imports from its own directory.
+   Node 26 in h9 has `module.registerHooks`, synchronous and in-thread.
+
+## Part 6: the Luau runtime
+
+`luau/` is the third app layer (design: [luau/DESIGN.md](luau/DESIGN.md)).
+`examples/agentui-luau` ports agentui to it whole.
+
+1. **h9 runs a static Linux program with no Alpine root.** luauhost (C++,
+   Luau 0.748, built by `zig c++` for musl) needs only a skeleton `#L`
+   (empty `9`, `dev`, `tmp`, `proc` directories), which is enough for h9
+   to put Plan 9's namespace at `/9`. With no `#L` at all, `/9` is
+   empty.
+2. **Luau's VM doesn't check types; its Analysis library does.**
+   Enforcing them means linking the type checker (79 more files, about a
+   minute to build) and running it, strict, before every load. The new
+   solver wants explicit types on empty-table locals and on recursive
+   local functions. Type aliases in a definitions file don't reach
+   modules, so the API's named types are `declare extern type`.
+3. **Client state as a 9P server** (statefs, Go, on dbx9p's `p9`) made
+   reactivity need no polling: every write, from the app or from you
+   through the host mount, is an event.
+4. **Widget state settles when a node is made.** A form made while its
+   data was loading kept the placeholder ("-"), because the select's
+   value is the widget's after creation. The form is now made only once
+   its data is there.
+5. **Order matters between a handler's direct writes and the render.** A
+   drop's accept, held behind a long copy in the same handler, could time
+   out. Copies now run in their own task, and the loop renders whenever
+   direct writes are waiting.
+6. **A command's answer can hold its secret.** The fixture's ctl, a plain
+   file, echoed the line back with the value quoted. The runtime's filter
+   compared the raw value only. Now a command that carried a secret keeps
+   no answer, and its error is masked in both forms.

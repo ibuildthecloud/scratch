@@ -1,0 +1,27 @@
+popover viewmenu  anchor=nav/header/view  : p=12 v-flex gap=12
+  div cols  : h-flex items-start gap=28
+    div show  : v-flex gap=8
+      text h  text=Show  : text-xs font-semibold text-color=muted-foreground
+      radio-group filter  sm  value=active  items=<<END
+active	Active
+running	Running
+blocked	Needs you
+failed	Failed
+all	All
+END
+    div sort  : v-flex gap=8
+      text h  text='Sort by'  : text-xs font-semibold text-color=muted-foreground
+      radio-group sort  sm  value=newest  items=<<END
+newest	Newest
+oldest	Oldest
+title	Title
+state	State
+END
+    div group  : v-flex gap=8
+      text h  text='Group by'  : text-xs font-semibold text-color=muted-foreground
+      radio-group group  sm  value=server  items=<<END
+server	Server
+state	State
+none	None
+END
+  checkbox nest  sm  label='Nest under parent'  value=on

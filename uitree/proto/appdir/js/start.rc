@@ -1,0 +1,8 @@
+#!/bin/rc
+# start.rc: the JavaScript runtime, as the app. appdir starts uitree with
+# this (in the app directory, with the Alpine root at #L); Node is a Linux
+# program there, and sees the Plan 9 namespace, $ui included, under /9.
+# Each stream the app follows holds one of libuv's threads while it waits.
+ui=/9/mnt/ui
+UV_THREADPOOL_SIZE=64
+exec '#L/bin/sh' -c 'exec node .appdir/js/runtime.js'

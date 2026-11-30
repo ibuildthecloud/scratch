@@ -1,0 +1,44 @@
+div root  : h-flex items-stretch size-full bg=background
+  sidebar nav  : flex-shrink-0
+    div header  window-drag=on  : h-flex items-center gap=8 px=4 flex-1
+      img logo  src=@logo  : w=20 h=20 flex-shrink-0
+      text t  text=Disco  : text-sm font-semibold flex-1
+      badge reqs  sm  : flex-shrink-0
+        button btn  ghost  xs  icon=key-round
+      button view  ghost  xs  icon=list-filter  tooltip='Filter, sort and group'  : flex-shrink-0
+    div footer  : v-flex gap=8 p=4 w-full
+      button new  outline  label='New session'  icon=message-square-plus  tag=new  : w-full
+      text sum  : text-xs text-color=muted-foreground px=2
+      div profile  tag=profile  on=click  : h-flex items-center gap=10 px=6 py=6 w-full rounded-md cursor-pointer hover:bg=accent
+        avatar pfp  sm  src=@pfp
+        div who  : v-flex flex-1 min-w=0
+          text name  : text-sm font-medium truncate
+          text plan  text='Max plan'  : text-xs text-color=muted-foreground
+        icon more  name=chevrons-up-down  : text-color=muted-foreground
+  div main  : v-flex flex-1 min-w=0 bg=#1a1a1a
+    div bar  window-drag=on  order='title cwd issue pr desktop ports files debug wc'  : h-flex items-center gap=10 h=38 pl=16 flex-shrink-0 bg=#232323 border-b-1 border-color=#2f2f2f
+      text title  : text-sm font-medium text-color=#e6e6e6
+      text cwd  : flex-1 text-xs text-color=#7f848e
+      window-controls wc
+      button issue  ghost  sm  icon=circle-dot  : hidden
+      button pr  ghost  sm  icon=git-pull-request  : hidden
+      button desktop  ghost  sm  icon=monitor  tooltip=Desktop  : hidden
+      button ports  ghost  sm  icon=ethernet-port  : hidden
+      button files  ghost  sm  icon=folder  tooltip=Files  : flex-shrink-0
+      button debug  ghost  sm  icon=bug  tooltip='Debug: the app''s namespace'  : flex-shrink-0
+    resizable split  order=left  : flex-1 min-h=0
+      panel left  size=770
+        terminal term  : size-full p=8 bg=#141414
+      panel right  size=450  : v-flex
+        div chrome  : h-flex items-center gap=2 h=38 px=6 flex-shrink-0 bg=#232323 border-b-1 border-color=#2f2f2f
+          button back  ghost  sm  icon=arrow-left  tooltip=Back
+          button forward  ghost  sm  icon=arrow-right  tooltip=Forward
+          button reload  ghost  sm  icon=rotate-cw  tooltip=Reload
+          input url  sm  placeholder='Search or enter address'  : flex-1 ml=4
+        web page  : flex-1 min-h=0
+      panel files  size=215  order='bar list'  : v-flex
+        tree list  selectable  drop=file  : flex-1 min-h=0
+        div bar  : h-flex items-center gap=2 h=38 pl=12 pr=6 flex-shrink-0 bg=#232323 border-b-1 border-color=#2f2f2f
+          text title  text=Files  : flex-1 text-xs font-medium text-color=#7f848e
+          button upload  ghost  sm  icon=upload  tooltip='Upload from Downloads into the selected folder'
+          button download  ghost  sm  icon=download  tooltip='Download the selected file to Downloads'

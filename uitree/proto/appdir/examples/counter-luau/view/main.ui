@@ -1,0 +1,8 @@
+div root  : v-flex items-center justify-center gap=12 size-full p=24 bg=background
+  text n  slot=count  text=0  : text-3xl font-bold
+  div row  : h-flex gap=8
+    button dec  outline  label=−  tag=dec
+    button inc  primary  label=+  tag=inc
+    button reset  ghost  label=Reset  tag=reset
+  input note  slot=note  placeholder='A note (Enter keeps it)'  tag=note  : w=240
+  text kept  slot=kept  : text-sm text-color=muted-foreground

@@ -1,0 +1,7 @@
+# dbx9p (../../../../dbx9p): every discobox server as files.
+unix!$XDG_RUNTIME_DIR/dbx9p.sock /mnt/discobox
+# The host's Downloads folder (on WSL, Windows' own), read-write: the file
+# panel's Download copies into it and its Upload picks from it. A host
+# path, as uitree -d takes it (appdir passes every line as -m, which takes
+# paths too); appdir doesn't expand ~ here, so it's spelled out.
+/home/darren/Downloads /mnt/downloads:rw

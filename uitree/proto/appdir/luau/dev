@@ -1,0 +1,22 @@
+#!/bin/sh
+# dev NAME LUAU: run LUAU (an expression, or statements) in the running
+# Luau app NAME, and print the result. Through its client state, mounted
+# at ~/uitree/NAME-state: the expression goes to session/dev/eval, the
+# answer comes back in session/dev/out.
+#
+#	dev agentui 'stats'
+#	dev agentui 'state.get("persist/selected")'
+#	dev agentui 'model()'
+set -eu
+[ $# -eq 2 ] || { sed -n '2,9p' "$0" >&2; exit 2; }
+m=${APPDIR_MNT:-$HOME/uitree/$1}-state
+[ -d "$m/session" ] || { echo "dev: $m isn't mounted (is $1 running?)" >&2; exit 1; }
+mkdir -p "$m/session/dev"
+rm -f "$m/session/dev/out"
+printf '%s' "$2" >"$m/session/dev/eval"
+i=0
+while [ ! -s "$m/session/dev/out" ]; do
+	i=$((i + 1)); [ $i -lt 100 ] || { echo "dev: no answer" >&2; exit 1; }
+	sleep 0.1
+done
+cat "$m/session/dev/out"

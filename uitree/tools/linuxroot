@@ -17,7 +17,7 @@ T=$(mktemp -d)
 v=$(curl -sL $E/main/x86_64/APKINDEX.tar.gz | tar xzO APKINDEX | awk '/^P:apk-tools-static$/{f=1} f&&/^V:/{print substr($0,3); exit}')
 curl -sL $E/main/x86_64/apk-tools-static-$v.apk | tar xz -C $T 2>/dev/null
 mkdir -p "$DIR"
-$T/sbin/apk.static --root "$DIR" --initdb --allow-untrusted --no-cache \
+$T/sbin/apk.static --root "$DIR" --initdb --usermode --allow-untrusted --no-cache \
 	-X $E/main -X $E/community -X $E/testing \
 	add alpine-base ghostscript jq gnucobol gcc musl-dev sed lua5.4 nodejs python3 ruby chibi-scheme bash coreutils \
 	htop vim neovim ncurses-terminfo-base

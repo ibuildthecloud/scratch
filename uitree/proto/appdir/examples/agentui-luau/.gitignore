@@ -1,0 +1,4 @@
+.appdir/
+.appdir.log
+.appdir.statefs.log
+state/

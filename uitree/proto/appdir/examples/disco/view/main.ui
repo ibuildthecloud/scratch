@@ -1,0 +1,18 @@
+div root  : h-flex items-stretch size-full bg=background
+  sidebar nav  : flex-shrink-0
+    div header  window-drag=on  : h-flex items-center gap=8 px=4 flex-1
+      img logo  src=@logo  : w=20 h=20 flex-shrink-0
+      text t  text=Disco  : text-sm font-semibold flex-1
+      button view  ghost  xs  icon=list-filter  tooltip='Filter, sort and group'  : flex-shrink-0
+    div footer  : v-flex gap=8 p=4 w-full
+      button new  outline  label='New session'  icon=message-square-plus  tag=new  : w-full
+      text sum  : text-xs text-color=muted-foreground px=2
+  div main  : v-flex flex-1 min-w=0 bg=#1a1a1a
+    div bar  window-drag=on  : h-flex items-center gap=10 h=38 pl=16 flex-shrink-0 bg=#232323 border-b-1 border-color=#2f2f2f
+      text title  : text-sm font-medium text-color=#e6e6e6
+      text cwd  : flex-1 text-xs text-color=#7f848e
+      button issue  ghost  sm  icon=circle-dot  : hidden
+      button pr  ghost  sm  icon=git-pull-request  : hidden
+      window-controls wc
+    div body  : v-flex flex-1 min-h=0 p=8 bg=#141414
+      terminal term  : size-full

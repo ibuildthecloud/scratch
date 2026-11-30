@@ -16,6 +16,9 @@
 #	echo 'set nav : w=300' >~/uitree/NAME/win/main/ctl
 #   The runner saves the window's tree back to DIR/tree within a second
 #   of any change, whoever made it.
+# - DIR/mounts lists other 9P servers to mount in the app's namespace,
+#   one `ADDR DST` per line (`unix!PATH` or `tcp!HOST!PORT`; `#`
+#   comments). Each is passed as uitree -m ADDR:DST.
 #
 # Needs a 9front root with rc ($H9ROOT, default hyper9's isoroot here),
 # the 9p kernel module and 9mount.
@@ -38,7 +41,41 @@ mount_src() { awk -v m="$mnt" '$2 == m { s = $1 } END { print s }' /proc/mounts;
 # Unmount ours only: a run still shutting down mustn't take the next one's.
 unmount() { [ "$(mount_src)" = "$sock" ] && 9umount "$mnt" 2>/dev/null || true; }
 mkdir -p "$dir/.appdir" || die "can't make $dir/.appdir"
-cp "$here/runner.rc" "$dir/.appdir/runner.rc"
+# An app.luau is an app for the Luau runtime (luau/): luauhost, a static
+# Linux program, in h9 with a skeleton root at #L, and its client state
+# served by statefs (started here, mounted at /mnt/state in h9 and at
+# ~/uitree/NAME-state here). An app.js is the JavaScript runtime's (js/):
+# Node, from the Alpine root tools/linuxroot makes ($LINUXROOT). Otherwise
+# it's the rc runner's.
+state_sock=""
+if [ -f "$dir/app.luau" ]; then
+	lb=$here/luau/build
+	[ -x "$lb/luauhost" ] && [ -x "$lb/statefs" ] || die "no $lb/luauhost or statefs: run luau/build.sh"
+	mkdir -p "$dir/.appdir/luau/runtime"
+	cp "$lb/luauhost" "$here/luau/start.rc" "$dir/.appdir/luau/"
+	cp "$here"/luau/runtime/*.luau "$dir/.appdir/luau/runtime/"
+	state_sock=${XDG_RUNTIME_DIR:-/tmp}/appdir-$(id -u)-$name-$$-state.sock
+	state_mnt=$mnt-state
+	"$lb/statefs" -listen "$state_sock" -persist "$dir/state" 2>>"$dir/.appdir.statefs.log" &
+	state_pid=$!
+	i=0; while [ ! -S "$state_sock" ] && [ $i -lt 50 ]; do sleep 0.1; i=$((i + 1)); done
+	[ -S "$state_sock" ] || die "statefs didn't start (see $dir/.appdir.statefs.log)"
+	prog="/9/bin/rc .appdir/luau/start.rc"
+	set -- -d "$lb/root:#L" -e ui=/mnt/ui -m "unix!$state_sock:/mnt/state"
+elif [ -f "$dir/app.js" ]; then
+	linux=${LINUXROOT:-$here/../../third_party/hyper9/.local/linux/edge-tools}
+	[ -x "$linux/usr/bin/node" ] || die "no node in $linux: run uitree/tools/linuxroot, or set \$LINUXROOT"
+	mkdir -p "$dir/.appdir/js"
+	[ -f "$dir/package.json" ] || die "$dir/package.json: want { \"type\": \"module\" } (the app is ES modules)"
+	cp "$here"/js/*.js "$here/js/package.json" "$here/js/start.rc" "$dir/.appdir/js/"
+	# With #L the machine's root view is Linux: rc is /9/bin/rc.
+	prog="/9/bin/rc .appdir/js/start.rc"
+	set -- -d "$linux:#L" -e ui=/mnt/ui
+else
+	cp "$here/runner.rc" "$here/live.awk" "$dir/.appdir/"
+	prog="rc .appdir/runner.rc"
+	set --
+fi
 # A mount already there: another run's while its socket is live, else
 # one left by a crash (dead: it fails even a stat), which we remove.
 # A run that's stopping lets go within a moment: give it 5 seconds.
@@ -51,11 +88,34 @@ if [ -n "$src" ]; then
 fi
 [ -d "$mnt" ] || mkdir -p "$mnt" || die "can't make $mnt"
 
+# DIR/mounts: `ADDR DST` per line, each one uitree -m ADDR:DST. A
+# leading ~/ in a unix! path is $HOME, and $XDG_RUNTIME_DIR/ is that.
+if [ -f "$dir/mounts" ]; then
+	while read -r addr dst rest; do
+		case $addr in ''|'#'*) continue ;; esac
+		[ -n "$dst" ] && [ -z "$rest" ] || die "mounts: want ADDR DST, got: $addr $dst $rest"
+		case $addr in "unix!~/"*) addr="unix!$HOME/${addr#unix!\~/}" ;; esac
+		case $addr in "unix!\$XDG_RUNTIME_DIR/"*) addr="unix!${XDG_RUNTIME_DIR:?}/${addr#unix!\$XDG_RUNTIME_DIR/}" ;; esac
+		set -- "$@" -m "$addr:$dst"
+	done <"$dir/mounts"
+fi
+
 cd "$dir"
-"$uitree_bin" -a "unix!$sock" -t "$name" rc .appdir/runner.rc &
+"$uitree_bin" -a "unix!$sock" "$@" -t "$name" $prog &
 pid=$!
+# The client state on the host too, for looking at and editing.
+stop_state() {
+	[ -n "$state_sock" ] || return 0
+	9umount "$state_mnt" 2>/dev/null || true
+	kill $state_pid 2>/dev/null || true
+}
+if [ -n "$state_sock" ]; then
+	mkdir -p "$state_mnt"
+	9umount "$state_mnt" 2>/dev/null || true
+	if 9mount -i "unix!$state_sock" "$state_mnt"; then echo "appdir: client state at $state_mnt" >&2; fi
+fi
 # Stopped: unmount while the server is still there, then stop uitree.
-trap 'unmount; kill $pid 2>/dev/null || true' INT TERM HUP
+trap 'unmount; stop_state; kill $pid 2>/dev/null || true' INT TERM HUP
 
 # Mount once the socket is there.
 while [ ! -S "$sock" ] && kill -0 $pid 2>/dev/null; do sleep 0.1; done
@@ -70,5 +130,6 @@ wait $pid || st=$?
 # After a signal, wait returns before uitree has gone: wait again.
 while kill -0 $pid 2>/dev/null; do sleep 0.1; done
 unmount
+stop_state
 rm -f "$sock"
 exit $st

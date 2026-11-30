@@ -1,0 +1,165 @@
+dialog answer  overlay-closable  keyboard  title='Credential request'  width=660
+dialog bindings  overlay-closable  keyboard  title=Bindings  width=820
+  text sum  : text-sm
+  table list  sm  stripe  columns=<<END  : h=280 mt=8
+var	Variable	170
+how	How	130
+target	Held by	280
+expires	Expires	130
+END
+  div acts  : h-flex items-center gap=8 pt=8
+    text hint  text='Unbinding stops the credential resolving at once, wherever it is used.'  : text-xs text-color=muted-foreground flex-1
+    button unbind  danger  sm  icon=unlink  label=Unbind…  tag=bnd:unbind
+    button done  primary  sm  label=Done  tag=bnd:done
+dialog confirm  overlay-closable  keyboard  title='Delete secret'  width=480
+  text d  : text-sm
+  div actions  : h-flex justify-end gap=8 pt=12
+    button cancel  outline  label=Cancel  tag=cf:cancel
+    button ok  danger  label=Delete  tag=cf:ok
+dialog newsecret  overlay-closable  keyboard  title='New secret'  width=580
+  form f  labels=side  label-width=150
+    field name  label=Name
+      input in  placeholder='e.g. github'
+    field to  label='Sent to'  description='Hosts, separated by spaces: a name, *.suffix, or * for anywhere. With none it is sent nowhere.'
+      input in  placeholder='github.com api.github.com'
+    field limit  label='Binding limit'
+      select in  value=3600  items=<<END
+0	no limit
+3600	1 hour
+28800	8 hours
+86400	1 day
+604800	1 week
+2592000	30 days
+END
+    field lasts  label='A value lasts'
+      select in  value=0  items=<<END
+0	never goes stale
+3600	1 hour
+86400	1 day
+2592000	30 days
+7776000	90 days
+END
+    field format  label='Sentinels look like'  description='{charset:length} tokens, e.g. ghp_{alnum:36}. Empty: read from the value.'
+      input in  placeholder='read from the value'
+    field raw  label='The value itself'
+      switch in  label='Let a person hand a discobox the value itself, not only a sentinel'
+    field value  label=Token  description='Stored encrypted, and never shown again.'
+      input in  secret  placeholder='Paste the value'
+  div actions  : h-flex justify-end gap=8 pt=8
+    button cancel  outline  label=Cancel  tag=new:cancel
+    button ok  primary  label=Create  tag=new:create
+popover ports  anchor=main/bar/ports  placement=bottom-end  : p=4 v-flex gap=2 min-w=260
+  text h  text='Forwarded to this machine'  : text-xs font-semibold text-color=muted-foreground px=8 py=6
+  div list  : v-flex gap=2
+sheet requests  overlay-closable  side=left  size=460  title=Requests
+  div body  : v-flex gap=10 size-full
+    text sum  : text-sm text-color=muted-foreground
+    scroll list  : flex-1 min-h=0
+      div cards  : v-flex gap=8 pr=4
+    div foot  : h-flex items-center justify-between pt=8 border-t-1 border-color=border
+      text n  text='Answered on each request''s own server.'  : text-xs text-color=muted-foreground
+      button secrets  ghost  sm  icon=key-round  label='Manage secrets'  tag=req:secrets
+dialog rotate  overlay-closable  keyboard  title='Replace a value'  width=520
+  text d  : text-sm
+  form f  labels=top
+    field value  label='New value'  description='Stored encrypted, and never shown again.'
+      input in  secret  placeholder='Paste the new value'
+  text e  text='Replaces the project credential''s value. Existing grants keep their routes and lifetimes.'  : text-xs text-color=muted-foreground pt=4
+  div actions  : h-flex justify-end gap=8 pt=8
+    button cancel  outline  label=Cancel  tag=rot:cancel
+    button dismiss  outline  label=Dismiss  tag=rot:dismiss  : hidden
+    button ok  primary  label=Replace  tag=rot:save
+dialog secrets  overlay-closable  keyboard  title=Secrets  description='The credentials each server''s default project holds. Values are never shown: a discobox gets a sentinel, swapped for the value only on the way out.'  width=1120
+  div top  : h-flex items-center gap=8
+    select srv  sm  : w=180
+    text n  : text-xs text-color=muted-foreground flex-1
+    button new  primary  sm  icon=plus  label='New secret'  tag=sec:new
+  table list  sm  stripe  columns=<<END  : h=360 mt=8
+name	Name	160
+type	Kind	55
+format	Format	130
+to	Sent to	150
+bind	Bindings	170
+value	Value	175
+limit	Binding limit	90
+made	Created	80
+END
+  div acts  : h-flex items-center gap=8 pt=8
+    text hint  text='Pick a secret, then:'  : text-xs text-color=muted-foreground flex-1
+    button bind  outline  sm  icon=link  label=Bindings  tag=sec:bindings
+    button rot  outline  sm  icon=rotate-ccw-key  label='Replace value'  tag=sec:rotate
+    button del  danger  sm  icon=trash  label=Delete…  tag=sec:delete
+    button done  primary  sm  label=Done  tag=sec:done
+dialog settings  overlay-closable  keyboard  title=Settings  description='Your profile and app preferences'  width=520
+  form f  labels=side  label-width=150
+    field name  label='Display name'
+      input in  tag=set:name
+    field email  label=Email
+      input in  tag=set:email
+    field theme  label=Theme
+      select in  tag=set:theme  items=<<END
+dark Dark
+light Light
+END
+    field font  label='Terminal font size'
+      select in  tag=set:font  items=<<END
+12 12
+13 13
+14 14
+15 15
+END
+    field notify  label=Notifications
+      switch in  label='Tell me when a session needs me'  tag=set:notify
+  div actions  : h-flex justify-end pt=8
+    button done  primary  label=Done  tag=settings:done
+dialog upload  overlay-closable  keyboard  title='Upload from Downloads'  description='Files in your Downloads folder, newest first. Pick one or more.'  width=560
+  text into  : text-sm font-medium
+  list picks  selectable  multiple  searchable  : h=340
+  div actions  : h-flex justify-end gap=8 pt=8
+    button cancel  outline  label=Cancel  tag=upload:cancel
+    button go  primary  label=Upload  icon=upload  tag=upload:go
+popover usermenu  anchor=nav/footer/profile  placement=top-start  : w=240 p=4 v-flex gap=2
+  text email  : text-xs text-color=muted-foreground px=8 py=6
+  div settings  tag=menu:settings  on=click  : h-flex items-center gap=10 px=8 py=6 rounded-md cursor-pointer hover:bg=accent text-sm
+    icon i  name=settings  : text-color=muted-foreground
+    text t  text=Settings
+  div secrets  tag=menu:secrets  on=click  : h-flex items-center gap=10 px=8 py=6 rounded-md cursor-pointer hover:bg=accent text-sm
+    icon i  name=key-round  : text-color=muted-foreground
+    text t  text=Secrets
+  div keys  tag=menu:keys  on=click  : h-flex items-center gap=10 px=8 py=6 rounded-md cursor-pointer hover:bg=accent text-sm
+    icon i  name=keyboard  : text-color=muted-foreground
+    text t  text='Keyboard shortcuts'
+  div help  tag=menu:help  on=click  : h-flex items-center gap=10 px=8 py=6 rounded-md cursor-pointer hover:bg=accent text-sm
+    icon i  name=circle-question-mark  : text-color=muted-foreground
+    text t  text='Get help'
+  div sep  : h=1 my=4 bg=border
+  div logout  tag=menu:logout  on=click  : h-flex items-center gap=10 px=8 py=6 rounded-md cursor-pointer hover:bg=accent text-sm
+    icon i  name=log-out  : text-color=muted-foreground
+    text t  text='Log out'
+popover viewmenu  anchor=nav/header/view  : p=12 v-flex gap=12
+  div cols  : h-flex items-start gap=28
+    div show  : v-flex gap=8
+      text h  text=Show  : text-xs font-semibold text-color=muted-foreground
+      radio-group filter  sm  value=active  items=<<END
+active	Active
+running	Running
+blocked	Needs you
+failed	Failed
+all	All
+END
+    div sort  : v-flex gap=8
+      text h  text='Sort by'  : text-xs font-semibold text-color=muted-foreground
+      radio-group sort  sm  value=newest  items=<<END
+newest	Newest
+oldest	Oldest
+title	Title
+state	State
+END
+    div group  : v-flex gap=8
+      text h  text='Group by'  : text-xs font-semibold text-color=muted-foreground
+      radio-group group  sm  value=server  items=<<END
+server	Server
+state	State
+none	None
+END
+  checkbox nest  sm  label='Nest under parent'  value=on
