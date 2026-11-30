@@ -1,0 +1,59 @@
+#!/bin/rc
+# watch: keep the sandbox list in step with discobox. Runs for the life of
+# the app (runner.rc starts it), in h9, with dbx9p mounted at /mnt/discobox
+# (see mounts). Follows dbx9p's events for every server and redraws what an
+# event touches: the list for any sandbox in the project shown, the detail
+# pane for the selected one.
+d=/mnt/discobox
+if(! test -d $d/servers) {
+	echo watch: $d is not mounted >[1=2]
+	exit nomount
+}
+# The project shown: the file project, else the primary server's default
+# project once dbx9p has found it.
+if(! test -s project) {
+	while(! test -s project) {
+		for(s in $d/servers/*) {
+			if(test -d $s && ~ `{cat $s/primary} on) {
+				for(p in $s/projects/*) {
+					if(test -d $p && ~ `{cat $p/default} on)
+						echo $p | sed 's,^'^$d^'/,,' >project
+				}
+			}
+		}
+		if(! test -s project)
+			sleep 1
+	}
+}
+p=`{cat project}
+fn list {
+	cat $d/$p/index >$win/side/sbx/items
+}
+fn head {
+	echo $p `{grep -c . $d/$p/index} | awk '{
+		sub(/^servers\//, "", $1); sub(/\/projects\//, " · ", $1)
+		print "set side/head/src text=''" $1 " · " $2 " sandboxes''"
+	}'
+}
+# send CMD…: run CMD and write all it prints to the window's ctl in one
+# write. Written piece by piece, a here-value (items=<<END) arrives split
+# and is refused (FINDINGS Part 1, item 1).
+fn send {
+	$* >.appdir/watch.out
+	cat .appdir/watch.out >$win/ctl
+}
+fn headdetail { head; bin/detail }
+send headdetail
+list
+cat $d/events | while(ev=`{read}) {
+	switch($ev(2)) {
+	case $p/sandboxes/*
+		list
+		if(test -s selected && ~ $ev(2) $p/sandboxes/`{cat selected})
+			send bin/detail
+	case $p/sandboxes $p
+		;
+	}
+	if(~ $ev(1) new delete)
+		send head
+}

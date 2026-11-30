@@ -1,0 +1,2 @@
+# dbx9p (../../../../dbx9p): every discobox server as files.
+unix!$XDG_RUNTIME_DIR/dbx9p.sock /mnt/discobox

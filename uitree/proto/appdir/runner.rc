@@ -74,8 +74,16 @@ rm -f .appdir/trace
 
 # Save: once a second, write each document back if the window's differs.
 # save FILE SOURCE
+#
+# A `live` file lists `PATH PROP` pairs that are runtime data, not design
+# (an API's records, a selection's details): they're left out of what is
+# saved, so data that changes all the time doesn't churn the file. A
+# here-value's body goes with its prop.
 fn save {
-	cat $2 >.appdir/$1.new >[2]/dev/null
+	if(test -s live)
+		cat $2 >[2]/dev/null | awk -f .appdir/live.awk >.appdir/$1.new
+	if not
+		cat $2 >.appdir/$1.new >[2]/dev/null
 	if(cmp -s .appdir/$1.new $1)
 		rm -f .appdir/$1.new
 	if not {
@@ -104,6 +112,16 @@ fn handler_for {
 		if(~ $#h 0 && test -f $c && test -x $c)
 			h=$c
 	}
+}
+
+# A `watch` program runs for the life of the app, beside the handlers: it
+# follows something outside the window (another 9P server in mounts) and
+# writes to $ui itself. Its stdout and stderr go to the log.
+if(test -x watch) {
+	# Its own note group, so stopping it stops its pipelines too.
+	{ rfork g; exec ./watch >>$log >>[2]$log } &
+	watcher=$apid
+	say started watch
 }
 
 say ready
@@ -144,4 +162,6 @@ cat $win/events | while(ev=`{read}) {
 }
 if(! ~ $#saver 0)
 	echo kill >/proc/$saver/note
+if(! ~ $#watcher 0)
+	echo kill >/proc/$watcher/notepg
 say stopped

@@ -1,0 +1,13 @@
+#!/bin/rc
+# Start, Stop, Suspend, Restart: the button's name is the verb, written to
+# the sandbox's ctl in dbx9p. A refused verb's error is the write's error.
+# The new state comes back through watch, as dbx9p's events.
+verb=`{basename $3}
+s=/mnt/discobox/`{cat project}^/sandboxes/`{cat selected}
+if(! test -d $s)
+	exit
+if(! echo $verb >$s/ctl >[2].appdir/err) {
+	echo 'set main/err text='^`''{sed 's/^echo: write error: //; s/''/''''/g; s/^/''/; s/$/''/' .appdir/err | sed 1q}
+	exit
+}
+echo 'set main/err text='''''

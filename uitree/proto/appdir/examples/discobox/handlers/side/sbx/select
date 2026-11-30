@@ -1,0 +1,4 @@
+#!/bin/rc
+# A sandbox was picked: remember it and show it.
+echo $ev_value >selected
+exec bin/detail

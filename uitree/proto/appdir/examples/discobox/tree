@@ -1,0 +1,19 @@
+div root  : h-flex items-stretch size-full bg=background
+  div side  : v-flex w=400 flex-shrink-0 border-r-1 border-color=border
+    div head  window-drag=on  : v-flex gap=2 px=14 py=10 border-b-1 border-color=border
+      text t  text=Sandboxes  : text-sm font-semibold
+      text src  : text-xs text-color=muted-foreground truncate
+    list sbx  selectable  fields='name	title	display	program'  value=sbx_nhd74hbnppbfwz2w  : flex-1
+      div row  : v-flex gap=2 py=6 px=10
+        text title  text={title}  : text-sm truncate
+        text meta  text='{name} · {display} {program}'  : text-xs text-color=muted-foreground truncate
+  div main  : v-flex flex-1 min-w=0 gap=14 p=24
+    text title  : text-xl font-semibold
+    text sub  : text-sm text-color=muted-foreground
+    div acts  : h-flex gap=8
+      button start  outline  label=Start  icon=play
+      button stop  outline  label=Stop  icon=square
+      button suspend  outline  label=Suspend  icon=pause
+      button restart  outline  label=Restart  icon=rotate-cw
+    text err  : text-sm text-color=danger
+    description-list info  bordered  columns=1

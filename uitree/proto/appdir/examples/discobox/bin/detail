@@ -1,0 +1,27 @@
+#!/bin/rc
+# detail: print the ctl lines that show the selected sandbox in the main
+# pane. Run by the list's select handler and by watch, in the app directory.
+d=/mnt/discobox
+s=$d/`{cat project}^/sandboxes/`{cat selected}
+if(! test -d $s) {
+	echo 'set main/title text=''Select a sandbox'''
+	echo 'set main/sub text='''''
+	echo 'set main/err text='''''
+	echo 'set main/info items='''''
+	exit
+}
+# v FIELD: the field's first line as a quoted ctl value, with no newline
+# after it, and '' for an empty field (so `''{v F} is never a null list)
+fn v { awk 'NR == 1 { l = $0 } END { gsub(/''/, "''''", l); printf "''%s''", l }' $s/$1 }
+echo 'set main/title text='^`''{v title}
+echo 'set main/sub text='^`''{v name}
+echo 'set main/err text='^`''{v error}
+# The fields that have a value, as desc-items: label, tab, value.
+echo 'set main/info items=<<END'
+for(f in display state runtime program blocked app powerdown parent created at)
+	awk -v 'f='^$f 'NR == 1 && $0 != "" { print f "\t" $0 }' $s/$f
+if(test -s $s/tags) {
+	tags=`{cat $s/tags}
+	echo 'tags	'^$"tags
+}
+echo END
