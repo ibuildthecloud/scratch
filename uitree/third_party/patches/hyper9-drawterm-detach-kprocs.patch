@@ -1,0 +1,27 @@
+From: uitree
+Subject: [PATCH] drawterm: detach each kproc's thread, so its stack is freed
+
+Nothing joins a kproc's thread, so while it was joinable every kproc that
+ever ran kept its stack mapped for the life of the process. Detached, the
+stack is freed when the kproc exits (pexit -> osexit).
+
+Applies to hyper9 at 4253a11 (uitree's pin):
+
+	git -C uitree/third_party/hyper9 apply ../patches/hyper9-drawterm-detach-kprocs.patch
+
+---
+diff --git a/third_party/drawterm/kern/posix.c b/third_party/drawterm/kern/posix.c
+index 30e6c79..bb06974 100644
+--- a/third_party/drawterm/kern/posix.c
++++ b/third_party/drawterm/kern/posix.c
+@@ -130,6 +130,10 @@ osproc(Proc *p)
+ 		oserrstr();
+ 		panic("osproc: %r");
+ 	}
++	/* Nothing joins a kproc's thread: detached, its stack is freed when
++	 * it exits (pexit -> osexit). Joinable, every kproc that ever ran
++	 * kept its stack mapped for the life of the process. */
++	pthread_detach(pid);
+ 	sched_yield();
+ }
+ 

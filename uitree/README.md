@@ -68,6 +68,12 @@ that is [hyper9#303](https://github.com/progrium/hyper9/pull/303), the
 pty pairs that the terminal node's pty mode needs, kept on Zig 0.16. It
 moves back to hyper9's main once uitree moves to Zig 0.17.
 
+One change to hyper9 isn't in it yet: its vendored drawterm detaches
+each kproc's thread, so a finished kproc's stack is freed. It's kept as
+[third_party/patches/hyper9-drawterm-detach-kprocs.patch](third_party/patches/hyper9-drawterm-detach-kprocs.patch)
+until it's committed upstream; apply it with
+`git -C third_party/hyper9 apply ../patches/hyper9-drawterm-detach-kprocs.patch`.
+
 `H9ROOT` is a 9front root with `rc` in it: in `third_party/hyper9`,
 `scripts/fetch.sh isoamd64`, then
 `zig build isoroot -- .local/9front/9front-11952.amd64.iso .local/9front/root-amd64`.

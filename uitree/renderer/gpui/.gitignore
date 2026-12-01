@@ -1,1 +1,3 @@
 target/
+# other build directories (cargo --target-dir target-nowebview, …)
+target-*/
