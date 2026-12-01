@@ -1,0 +1,54 @@
+#!/bin/rc
+# putfiles NODE DIR SRC...: copy each SRC into DIR, a folder of the file
+# tree at NODE, under its own name (or `NAME (1)`, … if it's taken:
+# bin/upload), then list DIR again and say how it went. A SRC is a file
+# handle, file/ID (from a drop: its name and bytes are $ui/file/ID's, and
+# it's released after), or a path in the app's namespace (a file in
+# /mnt/downloads). A folder is copied with everything in it.
+rfork e
+node=$1
+dir=$2
+shift 2
+ok=()
+bad=()
+for(h in $*) {
+	f=()
+	if(~ $h file/*) {
+		f=$ui/$h
+		name=`''{awk '{ printf "%s", $0; exit }' $f/name}
+		src=$f/data
+		if(test -d $f/dir)
+			src=$f/dir
+	}
+	if not {
+		src=$h
+		name=`''{echo -n $h | awk '{ sub(/.*\//, ""); printf "%s", $0 }'}
+	}
+	if(new=`''{bin/upload $src $dir $name})
+		ok=($ok $new)
+	if not
+		bad=($bad $name)
+	if(! ~ $#f 0)
+		echo release >$f/ctl
+}
+bin/dirtree $node $dir
+# Show what came in: the folder open, the (last) new file selected.
+if(! ~ $#ok 0) {
+	e=`{cat $node/expanded}
+	if(! ~ $dir $e)
+		echo $e $dir >$node/expanded
+	# (value is IDs split at spaces: a name with one isn't selected.)
+	if(! ~ $ok($#ok) *' '*)
+		echo $dir/$ok($#ok) >$node/value
+}
+where=`''{awk -F'	' -v 'id='^$dir '$1 == id { sub(/  .*/, "", $3); printf "%s", $3; exit }' $node/items}
+switch($#ok) {
+case 0
+	;
+case 1
+	bin/notify success 'Uploaded '^$ok^' to '^$where
+case *
+	bin/notify success 'Uploaded '^$#ok^' files to '^$where
+}
+if(! ~ $#bad 0)
+	bin/notify error 'Couldn''t upload '^$"bad^' (see .appdir.log)'

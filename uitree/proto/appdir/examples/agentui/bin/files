@@ -1,0 +1,50 @@
+#!/bin/rc
+# files: fill the file tree (main/split/files/list) with the selected
+# sandbox's sources, each where it's mapped in the box. dbx9p serves each
+# source's files under sources/SLUG/files (the files API rooted at the
+# source's directory): every source is a top-level folder, and opening a
+# folder lists it (the tree's expand handler, bin/dirtree). Reading files
+# may wake a sandbox, so only a running one is listed.
+d=/mnt/discobox
+t=main/split/files/list
+# say TEXT: the tree is just TEXT. Its old folders are closed first: a
+# saved document whose expanded names items it no longer has won't load.
+fn say {
+	echo >$win/$t/expanded
+	echo 'msg	-	'^$1^'	icon=info' >$win/$t/items
+	exit
+}
+if(! test -s selected)
+	say 'Select a sandbox'
+x=`{cat selected}
+sb=()
+for(p in $d/servers/$x(1)^/projects/*) {
+	if(test -d $p/sandboxes/$x(2))
+		sb=$p/sandboxes/$x(2)
+}
+if(~ $#sb 0)
+	say 'Sandbox gone'
+st=`{cat $sb/live/displayState}
+# Listing a sandbox's files may wake it; only list running ones.
+if(! ~ $st running)
+	say 'Sandbox is '^$st^': files show while it runs'
+# The sources, where they're mapped in the box: sources/SLUG/files is the
+# files API rooted at a source's directory. Each is a top-level folder
+# (primary first) with a placeholder child, listed when it's opened (the
+# tree's expand handler runs bin/dirtree on it).
+srcs=()
+for(s in $sb/sources/*) {
+	if(test -d $s/files)
+		srcs=($srcs $s)
+}
+if(~ $#srcs 0)
+	say 'The sandbox has no sources'
+# A new listing has every folder closed: folders left open from the last
+# one would show their placeholder and never be listed.
+echo >$win/$t/expanded
+{
+	for(s in $srcs)
+		echo `{cat $s/primary} $s `{basename $s} `{cat $s/directory}
+} | sort -r | awk '{ printf "%s/files\t-\t%s  %s\ticon=folder\n%s/files/…\t%s/files\t…\tdisabled\n", $2, $3, $4, $2, $2 }' >.appdir/files.$pid
+cat .appdir/files.$pid >$win/$t/items
+rm -f .appdir/files.$pid

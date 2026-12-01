@@ -1,0 +1,25 @@
+#!/bin/rc
+# Files dropped on the file tree from the OS (Explorer, Files): they go
+# into the folder they were dropped in, `item=` (the folder row under the
+# pointer, or the parent of the file row under it). The drop is answered
+# first, so the copy can take as long as it takes without the request
+# timing out; the copying runs beside the handlers (bin/putfiles).
+fn refuse {
+	echo refuse seq^'='^$ev_seq >$node/ctl
+	if(! ~ $#* 0)
+		bin/notify warning $*
+	exit
+}
+if(! ~ $ev_types *file*)
+	refuse
+if(~ $#ev_item 0 || ~ $"ev_item '')
+	refuse 'Drop files onto a folder'
+dir=$ev_item
+if(! ~ $dir /mnt/discobox/*/files /mnt/discobox/*/files/* || ! test -d $dir)
+	refuse 'Drop files onto a folder'
+# The handles (file/ID), before answering: the offer goes with the answer.
+hs=`{cat $ui/drag/$ev_drag/item/*/file}
+if(~ $#hs 0)
+	refuse
+echo accept seq^'='^$ev_seq op^'='^copy >$node/ctl
+bin/putfiles $node $dir $hs >/dev/null >>[2].appdir.log </dev/null &

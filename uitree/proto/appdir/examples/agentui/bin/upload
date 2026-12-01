@@ -1,0 +1,56 @@
+#!/bin/rc
+# upload SRC DIR NAME: copy SRC, a file or a directory (recursively), into
+# DIR as NAME, never over anything there: a name that's taken becomes
+# `NAME (1)`, `NAME (2)`, … before its extension (`notes (1).txt`), as a
+# browser's downloads do. Prints the name used. Used both ways: a dropped
+# or picked file into a sandbox's files (dbx9p: each file is one PUT when
+# it's closed), and a sandbox's file into the host's Downloads.
+rfork e
+if(! ~ $#* 3) {
+	echo 'usage: upload SRC DIR NAME' >[1=2]
+	exit usage
+}
+src=$1
+dir=$2
+name=$3
+# A name with no / in it, and not . or ..: a dropped file's name is the
+# host's, so it's checked before it's used.
+if(~ $name '' . .. */*) {
+	echo 'upload: bad name: '^$name >[1=2]
+	exit 'bad name'
+}
+if(! test -d $dir) {
+	echo 'upload: not a folder: '^$dir >[1=2]
+	exit 'not a folder'
+}
+# The first free name: NAME, then BASE (N)EXT. A leading dot isn't an
+# extension (.env -> .env (1)).
+new=$name
+n=0
+while(test -e $dir/$new) {
+	n=`{echo $n + 1 | hoc}
+	new=`''{echo -n $name | awk -v 'n='^$n '{
+		i = match($0, /\.[^.]*$/)
+		if (i > 1) printf "%s (%d)%s", substr($0, 1, i - 1), n, substr($0, i)
+		else printf "%s (%d)", $0, n
+	}'}
+	if(~ $n 1000) {
+		echo 'upload: no free name for '^$name >[1=2]
+		exit 'no free name'
+	}
+}
+# put SRC DST: copy a file, or make DST and copy a directory's entries.
+fn put {
+	if(test -d $1) {
+		mkdir $2 || exit 'mkdir failed'
+		ifs='
+' {
+			for(e in `{ls -pQ $1})
+				put $1/$e $2/$e
+		}
+	}
+	if not
+		cp $1 $2 || exit 'copy failed'
+}
+put $src $dir/$new
+echo -n $new

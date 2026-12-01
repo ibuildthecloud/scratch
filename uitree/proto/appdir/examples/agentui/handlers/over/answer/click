@@ -1,0 +1,30 @@
+#!/bin/rc
+# The answer dialog's buttons (over/answer, filled by bin/answer for one
+# credential or trust request; .appdir/answer.req holds its fields).
+# Approve sends a decision for every part the request has, as the form
+# says (bin/approve); Deny denies it whole.
+fn get { awk -F'	' -v 'k='^$1 '$1 == k { print $2; exit }' .appdir/answer.req }
+switch($2) {
+case ans:cancel
+	echo close >$win/over/answer/ctl
+	bin/webpane show answer
+case ans:deny ans:approve
+	if(! test -s .appdir/answer.req)
+		exit
+	verb=deny
+	args=()
+	if(~ $2 ans:approve) {
+		args=`{bin/approve}
+		if(! ~ $status '')
+			exit
+		verb=$args(1)
+		args=$args(2-)
+	}
+	bin/decide $verb `{get server} `{get project} `{get kind} `{get id} $args >.appdir/decide.out
+	st=$status
+	cat .appdir/decide.out
+	if(~ $st '') {
+		echo close >$win/over/answer/ctl
+		bin/webpane show answer
+	}
+}

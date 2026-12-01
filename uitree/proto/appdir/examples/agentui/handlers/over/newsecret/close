@@ -1,0 +1,12 @@
+#!/bin/rc
+# The new secret dialog closed (Cancel, Esc or a click outside): what was
+# typed into it goes, the value above all, and the web page may show again.
+# A close by the user (Esc, ×, a click outside) is a request the core
+# holds until it is answered (or for 5s): answer it at once.
+if(! ~ $ev_seq '')
+	echo close seq=$ev_seq >$node/ctl
+echo 'set over/newsecret/f/value/in value='''''
+echo 'set over/newsecret/f/name/in value='''''
+echo 'set over/newsecret/f/to/in value='''''
+echo 'set over/newsecret/f/format/in value='''''
+bin/webpane show newsecret

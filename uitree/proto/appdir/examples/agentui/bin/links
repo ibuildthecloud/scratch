@@ -1,0 +1,53 @@
+#!/bin/rc
+# links [nav]: print the ctl lines for the title bar's issue, PR and
+# desktop buttons, the web pane they control, and the ports button
+# (bin/ports). The issue and PR buttons show when the selected sandbox
+# (`selected`: SERVER ID) has its tag (issue=N, pr=N, with repo=;
+# live/tags, from the event stream), the desktop button when its desktop
+# port is forwarded and speaks http(s) (bin/ports desktop).
+# .appdir/webmode says which one is on (issue, pr, desktop, port for a
+# port picked from the ports popover, or none), and the web pane shows
+# only while one is. With nav, the sandbox was just picked: the web pane
+# follows to its issue, PR or desktop, or hides if it has none of that
+# kind (a port page always hides). Otherwise (a redraw) the page is left
+# where the user browsed to.
+d=/mnt/discobox
+tags=/dev/null
+if(test -s selected) {
+	x=`{cat selected}
+	for(p in $d/servers/$x(1)^/projects/*) {
+		if(test -f $p/sandboxes/$x(2)^/live/tags)
+			tags=$p/sandboxes/$x(2)^/live/tags
+	}
+}
+mode=none
+if(test -s .appdir/webmode)
+	mode=`{cat .appdir/webmode}
+# The kinds this sandbox has.
+has=`{awk -f bin/links.awk -v 'list=1' $tags}
+desk=`{bin/ports desktop}
+if(! ~ $#desk 0)
+	has=($has desktop)
+if(~ $mode port && ! ~ $1 nav)
+	has=($has port)
+if(! ~ $mode $has) {
+	if(! ~ $mode none)
+		bin/pane right off
+	mode=none
+}
+echo $mode >.appdir/webmode
+awk -f bin/links.awk -v 'mode='^$mode $tags
+if(~ $#desk 0)
+	echo 'set main/bar/desktop selected=off : hidden'
+if not {
+	on=off
+	if(~ $mode desktop)
+		on=on
+	echo 'set main/bar/desktop selected='^$on^' tooltip='^`{bin/ports desklabel}^' : flex-shrink-0'
+}
+bin/ports
+if(~ $1 nav && ! ~ $mode none)
+	bin/web $mode
+# A new sandbox: the file tree, if it's open, shows its files.
+if(~ $1 nav && ~ files `{cat $win/main/split/order})
+	bin/files

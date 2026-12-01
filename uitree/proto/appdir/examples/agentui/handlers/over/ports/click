@@ -1,0 +1,20 @@
+#!/bin/rc
+# The ports popover (over/ports, bin/ports): a web port's row was picked.
+# Its page shows in the web pane: as the desktop (its button on) if it is
+# the desktop, else as a port page (webmode port: no button on).
+# A close through ctl sends no close event: show the page here (see open).
+echo close >$win/over/ports/ctl
+echo 'set main/split/right/page : flex-1 min-h=0'
+switch($2) {
+case port:*
+	n=`{echo $2 | sed 's/^port://'}
+	u=`{bin/ports url $n}
+	if(~ $#u 0)
+		exit
+	m=port
+	if(~ $u `{bin/ports desktop})
+		m=desktop
+	echo $m >.appdir/webmode
+	bin/links
+	bin/web url $u
+}

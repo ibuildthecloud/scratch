@@ -1,0 +1,8 @@
+#!/bin/rc
+# The page finished loading: show its address in the url box. load's url=
+# is the top frame's (navigate's can be an iframe's). Only the box
+# changes; writing the page's url would load it again.
+if(~ $#ev_url 0 || ~ $ev_url '')
+	exit
+q=`{echo $ev_url | sed 's/''/''''/g'}
+echo 'set main/split/right/chrome/url value='''^$q^''''

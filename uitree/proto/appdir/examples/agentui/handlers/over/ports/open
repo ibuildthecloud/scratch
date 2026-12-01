@@ -1,0 +1,6 @@
+#!/bin/rc
+# The ports popover opened. The web page is a native view, drawn over
+# anything GPUI draws there, popovers included (even when the page is
+# `hidden`): give it no height while the popover is open. It keeps its
+# page; handlers/over/ports/close (and click) give the height back.
+echo 'set main/split/right/page : flex-none h=0 min-h=0'

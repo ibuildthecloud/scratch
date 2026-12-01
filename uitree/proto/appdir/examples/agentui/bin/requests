@@ -1,0 +1,40 @@
+#!/bin/rc
+# requests: what waits on you, across every server's default project:
+# each project's inbox (dbx9p's approval-requests/, pending only: credential,
+# trust, refresh, adoption and API access requests). Prints the ctl lines
+# for the sidebar header's key button and its count, and the requests sheet
+# (over/requests: a card per request, newest first), and writes
+# .appdir/requests.tsv, one line per request, for bin/sidebar and
+# bin/summary and the handlers (handlers/over/requests):
+#
+#	SERVER PROJECT KEY KIND ID SANDBOX TITLE SUBJECT
+#
+# KEY is the inbox entry (credential-sreq_…), ID the request's own.
+# Run by watch at start and on every inbox event, and by the handlers
+# after an answer.
+d=/mnt/discobox
+fs=()
+for(p in $d/servers/*/projects/*) {
+	if(test -d $p && ~ `{cat $p/default} true) {
+		fs=($fs $p/index)
+		for(e in $p/approval-requests/*) {
+			if(test -d $e) {
+				k=`{cat $e/kind}
+				o=$e/$k
+				# The request's own fields, its parts' routes and its
+				# trust chain; each kind has its own, the rest are
+				# empty files. json says which parts it has.
+				fs=($fs $e/kind $e/json `{ls $o | grep '/(id|sandboxId|requesterSandboxId|createdAt|name|envName|justification|secretId|secretName|cause|host|childName|childSandboxId|requesterName|readOnly|ttlSeconds|grantTTLSeconds)$'})
+				for(r in $o/use/routes/* $o/delegate/routes/*) {
+					if(test -d $r)
+						fs=($fs $r/^(hosts paths methods))
+				}
+			}
+		}
+	}
+}
+now=`{date -n}
+# The list is written whole and then moved into place: watch and a
+# handler may both be drawing it.
+awk -v 'now='^$now -v 'out=.appdir/requests.'^$pid -f bin/reqlib.awk -f bin/requests.awk $fs /dev/null
+mv .appdir/requests.$pid .appdir/requests.tsv

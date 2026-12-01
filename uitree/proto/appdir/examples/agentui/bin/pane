@@ -1,0 +1,28 @@
+#!/bin/rc
+# pane NAME on|off: show or hide a panel of the main split (right: the web
+# pane, files: the file tree) by rewriting the split's order, which lists
+# the panels it draws, always as `left right files`. Prints the ctl lines
+# that set each shown panel's width again: a panel put back in the group
+# gets the leftover width otherwise, and its size holds the width the user
+# last dragged it to (mirrored by the resizable, saved with the tree).
+s=$win/main/split
+cur=`{cat $s/order}
+new=left
+for(p in right files) {
+	if(~ $p $1) {
+		if(~ $2 on)
+			new=($new $p)
+	}
+	if not {
+		if(~ $p $cur)
+			new=($new $p)
+	}
+}
+echo -n $"new >$s/order
+for(p in $new) {
+	if(! ~ $p left) {
+		w=`{cat $s/$p/size}
+		if(! ~ $#w 0)
+			echo 'set main/split/'^$p^' size='^$w
+	}
+}

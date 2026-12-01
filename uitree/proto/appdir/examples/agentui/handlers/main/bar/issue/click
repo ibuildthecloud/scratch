@@ -1,0 +1,3 @@
+#!/bin/rc
+# The title bar's issue button: the sandbox's issue in the web pane.
+exec bin/open issue

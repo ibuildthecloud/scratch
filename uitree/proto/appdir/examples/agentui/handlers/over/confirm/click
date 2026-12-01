@@ -1,0 +1,38 @@
+#!/bin/rc
+# The confirmation (over/confirm): OK does what .appdir/confirm holds,
+# Cancel nothing.
+#	delete-secret SERVER SECRET	delete a secret (and so its bindings)
+#	unbind SERVER BINDING		take back one binding
+c=()
+if(test -s .appdir/confirm)
+	c=`{cat .appdir/confirm}
+rm -f .appdir/confirm
+echo close >$win/over/confirm/ctl
+if(~ $#c 0 || ! ~ $2 cf:ok)
+	exit
+p=`{bin/defproj $c(2)}
+switch($c(1)) {
+case delete-secret
+	name=`''{awk '{ printf "%s", $0; exit }' $p/secrets/$c(3)^/name}
+	err=`''{bin/dbxctl $p/secrets/$c(3)^/ctl delete}
+	if(! ~ $err '') {
+		bin/say error 'Could not delete '^$name^': '^$err
+		exit
+	}
+	bin/say success 'Deleted '^$name
+	echo refresh >$p/secrets/ctl >[2]/dev/null
+	echo refresh >$p/secret-bindings/ctl >[2]/dev/null
+	bin/secrets $c(2)
+	echo 'set over/secrets/list value='''''
+case unbind
+	err=`''{bin/dbxctl $p/secret-bindings/$c(3)^/ctl delete}
+	if(! ~ $err '') {
+		bin/say error 'Could not unbind: '^$err
+		exit
+	}
+	bin/say success 'Unbound'
+	echo refresh >$p/secret-bindings/ctl >[2]/dev/null
+	b=`{cat .appdir/bindings.sec}
+	bin/bindings $b
+	bin/secrets $c(2)
+}

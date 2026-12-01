@@ -1,0 +1,46 @@
+#!/bin/rc
+# sidebar: print the ctl lines that redraw the sidebar's groups from every
+# server's default project (dbx9p, at /mnt/discobox), as the view says
+# (`view`: filter, sort, group and nest; see bin/viewmenu). Any arguments
+# are ignored: grouping by state or not at all mixes servers, so every
+# group is drawn at once. Also writes .appdir/sidebar.map (ID SERVER per
+# sandbox), which the click handler reads to find a sandbox's server. Run
+# by watch, the click handler and the view menu's handler. A sandbox with a
+# request waiting on you (bin/requests) is marked, and counts as needing
+# you, as the discobox TUI counts it.
+d=/mnt/discobox
+t=.appdir/sidebar.$pid
+srv=()
+for(s in $d/servers/*) {
+	if(test -d $s) {
+		n=`{basename $s}
+		srv=($srv $n)
+		for(p in $s/projects/*) {
+			# The index's columns: id name title displayState
+			# programState parentSandboxId createdAt.
+			if(test -d $p && ~ `{cat $p/default} true)
+				sed 's/^/'^$n^'	/' $p/index >>$t.all
+		}
+	}
+}
+touch $t.all
+awk -F'	' '{ print $2, $1 }' $t.all >.appdir/sidebar.map
+sel=''
+if(test -s selected) {
+	x=`{cat selected}
+	sel=$x(2)
+}
+# The groups there now, in order.
+old=()
+for(g in `{cat $win/nav/order}) {
+	if(~ `{cat $win/nav/$g/type} sidebar-group)
+		old=($old $g)
+}
+# The sandboxes with requests waiting on you (bin/requests), as
+# SERVER/ID words, once per request.
+reqs=()
+if(test -s .appdir/requests.tsv)
+	reqs=`{awk -F'	' '$6 != "" { print $1 "/" $6 }' .appdir/requests.tsv}
+touch view
+awk -v 'sel='^$sel -v 'servers='^$"srv -v 'old='^$"old -v 'reqs='^$"reqs -f bin/sidebar.awk view $t.all
+rm -f $t.all

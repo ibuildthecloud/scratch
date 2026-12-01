@@ -1,0 +1,35 @@
+#!/bin/rc
+# debug: open the debug window, a file tree of the app's whole namespace
+# (/: the 9front root, $ui at /mnt/ui, dbx9p at /mnt/discobox), and follow
+# its events until it closes: opening a folder lists it (bin/dirtree).
+# The runner dispatches only the main window's events, so this window
+# keeps its own loop. Started in the background by the title bar's debug
+# button; a second press brings the open window forward.
+w=$ui/win/debug
+if(test -d $w) {
+	echo activate >$w/ctl
+	exit
+}
+echo 'window debug title=''Disco debug'' size=560,760 pos=center' >$ui/ctl
+echo 'div root  : v-flex size-full bg=background
+  text head  text=''The app''''s namespace''  : text-xs text-color=muted-foreground px=10 py=6 flex-shrink-0
+  tree t  : flex-1 min-h=0 px=4' >$w/tree
+bin/dirtree $w/t / top
+echo show >$w/ctl
+cat $w/events | while(ev=`{read}) {
+	switch($ev(1)) {
+	case gone
+		exit
+	case expand
+		id=()
+		v=()
+		for(a in $ev) {
+			if(~ $a id'='*)
+				id=`{echo $a | sed 's/^id=//; s/^''//; s/''$//'}
+			if(~ $a value'='*)
+				v=`{echo $a | sed 's/^value=//'}
+		}
+		if(~ $v on && grep -s '^'^$id^'/…	' $w/t/items)
+			bin/dirtree $w/t $id
+	}
+}

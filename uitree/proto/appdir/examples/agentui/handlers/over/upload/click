@@ -1,0 +1,9 @@
+#!/bin/rc
+# The upload dialog's buttons: Upload copies the picked files into the
+# folder the dialog was opened for (bin/putfiles, beside the handlers).
+switch($2) {
+case upload:cancel
+	echo close >$win/over/upload/ctl
+case upload:go
+	exec handlers/over/upload/picks/open
+}

@@ -1,0 +1,7 @@
+#!/bin/rc
+# The requests sheet closed: the web page may show again (bin/webpane).
+# A close by the user (Esc, ×, a click outside) is a request the core
+# holds until it is answered (or for 5s): answer it at once.
+if(! ~ $ev_seq '')
+	echo close seq=$ev_seq >$node/ctl
+bin/webpane show requests

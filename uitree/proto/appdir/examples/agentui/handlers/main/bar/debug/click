@@ -1,0 +1,4 @@
+#!/bin/rc
+# The title bar's debug button: the debug window (bin/debug), which runs
+# its own event loop, so it's started in the background.
+bin/debug >/dev/null >[2]/dev/null &

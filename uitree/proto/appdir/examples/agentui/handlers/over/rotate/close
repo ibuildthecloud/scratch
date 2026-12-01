@@ -1,0 +1,9 @@
+#!/bin/rc
+# The value dialog closed: the value typed into it goes, and the web page
+# may show again.
+# A close by the user (Esc, ×, a click outside) is a request the core
+# holds until it is answered (or for 5s): answer it at once.
+if(! ~ $ev_seq '')
+	echo close seq=$ev_seq >$node/ctl
+echo 'set over/rotate/f/value/in value='''''
+bin/webpane show rotate

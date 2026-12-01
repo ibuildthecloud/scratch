@@ -15,7 +15,7 @@ case set:theme
 	echo $v >$ui/theme/mode
 	echo $v >ui/theme/mode
 case set:font
-	echo 'set main/term/screen : font-family=Hack text-size='^$v^' line-height='^`{echo $v | awk '{print int($1*1.45+.5)}'}^' text-color=#d4d4d4 whitespace-nowrap'
+	echo 'set main/split/left/term/screen : font-family=Hack text-size='^$v^' line-height='^`{echo $v | awk '{print int($1*1.45+.5)}'}^' text-color=#d4d4d4 whitespace-nowrap'
 case set:notify
 	echo $v >prefs/notify
 }

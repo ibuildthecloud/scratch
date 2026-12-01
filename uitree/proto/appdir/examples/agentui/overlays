@@ -1,3 +1,196 @@
+dialog answer  overlay-closable  keyboard  title='Credential request'  width=640  description='An answer decides every part the request has. Deny leaves the box as it is.'
+  div body  : v-flex gap=12
+    text ask  text='Discobox “discobox#25 Shrink goproxy fork to the abort fix on v1.9.4” asked for “github-goproxy (GOPROXY_GH_TOKEN)”.'  : text-sm
+    text at  text='On station76 · asked 2d ago · for 2 hours'  : text-xs text-color=muted-foreground
+    div use  : v-flex gap=2 px=10 py=8 rounded-md bg=muted
+      text h  text='Access for this box, in GOPROXY_GH_TOKEN'  : text-xs font-semibold
+      text r  text='github.com /discobox-ai/goproxy.git/**, /discobox-ai/goproxy/**'  : text-xs font-family=Hack
+    text why  text='Purpose: discobox#25: push the new branch discobox/abort-failed-upstream-body (v1.9.4 + the abort-on-failed-upstream-body commit) to discobox-ai/goproxy, so discobox can drop the early-bytes half of the fork'  : text-xs text-color=muted-foreground
+    form f  labels=side  label-width=150
+      field cred  label=Credential  description='A saved secret of this project. Approving gives the box a sentinel for it, never the value.'
+        select in  searchable  value=sec_56dsfp8d2sjgfy32  items=<<END
+sec_56dsfp8d2sjgfy32	github-bot · github.com, api.github.com
+sec_76k4hm4a6kgatvxy	GitHub OAuth token (repository access) · *.githubcopilot.com, githubcopilot.com, *.api.github.com, api.github.com, *.github.com, github.com
+sec_9m1m5ab7xvq9w9n4	Codex ChatGPT sign-in · *
+sec_fwtyb64aqxkc52je	opencode: opencode-go · *
+sec_pbsh25sv6nekw51y	Claude Code subscription login · *
+sec_w4wjk6ysc4fe3jq9	github · api.github.com, github.com, webhook-forwarder.github.com
+sec_xnrnvcsve1r2kndq	boxd-test4 · *, app.boxd.sh
+END
+      field life  label=Lifetime
+        select in  value=7200  items=<<END
+7200	2 hours · requested
+900	15 minutes
+3600	1 hour
+28800	8 hours
+86400	1 day
+604800	1 week
+2592000	1 month
+0	forever · within the secret's limit
+END
+      field bind  label='Existing bindings'
+        select in  value=replace  items=<<END
+replace	Replace existing bindings
+add	Append to existing bindings
+END
+      field usedec  label='This box'
+        radio-group in  dir=row  value=approve  items=<<END
+approve	Approve
+deny	Deny
+END
+      field usescope  label='Route scope'
+        select in  value=routes  items=<<END
+routes	Requested routes
+hosts	Requested hosts · any method and path
+anywhere	Anywhere · limited by credential scope
+END
+    text effect  text='Approving replaces any existing rules for “github-goproxy” in this box, across all variables.'  : text-xs text-color=muted-foreground
+  div actions  : h-flex justify-end gap=8 pt=8
+    button cancel  outline  label=Cancel  tag=ans:cancel
+    button deny  outline  label=Deny  tag=ans:deny
+    button ok  primary  label=Approve  tag=ans:approve
+dialog bindings  overlay-closable  keyboard  title='Bindings of github'  width=820
+  text sum  : text-sm
+  table list  sm  stripe  columns=<<END  : h=280 mt=8
+var	Variable	170
+how	How	130
+target	Held by	280
+expires	Expires	130
+END
+  div acts  : h-flex items-center gap=8 pt=8
+    text hint  text='Unbinding stops the credential resolving at once, wherever it is used.'  : text-xs text-color=muted-foreground flex-1
+    button unbind  danger  sm  icon=unlink  label=Unbind…  tag=bnd:unbind
+    button done  primary  sm  label=Done  tag=bnd:done
+dialog confirm  overlay-closable  keyboard  title='Delete secret'  width=480
+  text d  : text-sm
+  div actions  : h-flex justify-end gap=8 pt=12
+    button cancel  outline  label=Cancel  tag=cf:cancel
+    button ok  danger  label=Delete  tag=cf:ok
+dialog newsecret  overlay-closable  keyboard  title='New secret on discobox'  width=580
+  form f  labels=side  label-width=150
+    field name  label=Name
+      input in  placeholder='e.g. github'
+    field to  label='Sent to'  description='Hosts, separated by spaces: a name, *.suffix, or * for anywhere. With none it is sent nowhere.'
+      input in  placeholder='github.com api.github.com'
+    field limit  label='Binding limit'
+      select in  value=3600  items=<<END
+0	no limit
+3600	1 hour
+28800	8 hours
+86400	1 day
+604800	1 week
+2592000	30 days
+END
+    field lasts  label='A value lasts'
+      select in  value=0  items=<<END
+0	never goes stale
+3600	1 hour
+86400	1 day
+2592000	30 days
+7776000	90 days
+END
+    field format  label='Sentinels look like'  description='{charset:length} tokens, e.g. ghp_{alnum:36}. Empty: read from the value.'
+      input in  placeholder='read from the value'
+    field raw  label='The value itself'
+      switch in  label='Let a person hand a discobox the value itself, not only a sentinel'
+    field value  label=Token  description='Stored encrypted, and never shown again.'
+      input in  secret  placeholder='Paste the value'
+  div actions  : h-flex justify-end gap=8 pt=8
+    button cancel  outline  label=Cancel  tag=new:cancel
+    button ok  primary  label=Create  tag=new:create
+popover ports  anchor=main/bar/ports  placement=bottom-end  : p=4 v-flex gap=2 min-w=260
+  text h  text='Forwarded to this machine'  : text-xs font-semibold text-color=muted-foreground px=8 py=6
+  div list  : v-flex gap=2
+    div p4100  : h-flex items-center gap=10 px=8 py=6 rounded-md text-sm
+      icon i  name=ethernet-port  : text-color=muted-foreground flex-shrink-0
+      text t  text=':4100 → localhost:4103'  : flex-1 whitespace-nowrap
+      text s  text=tcp  : text-xs text-color=muted-foreground whitespace-nowrap
+    div p4101  tag=port:4101  on=click  : h-flex items-center gap=10 px=8 py=6 rounded-md text-sm cursor-pointer hover:bg=accent
+      icon i  name=globe  : text-color=muted-foreground flex-shrink-0
+      text t  text=':4101 → localhost:4104'  : flex-1 whitespace-nowrap
+      text s  text=http  : text-xs text-color=muted-foreground whitespace-nowrap
+    div p4102  tag=port:4102  on=click  : h-flex items-center gap=10 px=8 py=6 rounded-md text-sm cursor-pointer hover:bg=accent
+      icon i  name=globe  : text-color=muted-foreground flex-shrink-0
+      text t  text=':4102 → localhost:4105'  : flex-1 whitespace-nowrap
+      text s  text=http  : text-xs text-color=muted-foreground whitespace-nowrap
+    div p6081  tag=port:6081  on=click  : h-flex items-center gap=10 px=8 py=6 rounded-md text-sm cursor-pointer hover:bg=accent
+      icon i  name=globe  : text-color=muted-foreground flex-shrink-0
+      text t  text=':6081 → localhost:6082'  : flex-1 whitespace-nowrap
+      text s  text=http  : text-xs text-color=muted-foreground whitespace-nowrap
+    div p6900  tag=port:6900  on=click  : h-flex items-center gap=10 px=8 py=6 rounded-md text-sm cursor-pointer hover:bg=accent
+      icon i  name=monitor  : text-color=muted-foreground flex-shrink-0
+      text t  text=':6900 → localhost:6903'  : flex-1 whitespace-nowrap
+      text s  text='Desktop · http'  : text-xs text-color=muted-foreground whitespace-nowrap
+    div p8080  tag=port:8080  on=click  : h-flex items-center gap=10 px=8 py=6 rounded-md text-sm cursor-pointer hover:bg=accent
+      icon i  name=globe  : text-color=muted-foreground flex-shrink-0
+      text t  text=':8080 → localhost:8083'  : flex-1 whitespace-nowrap
+      text s  text=http  : text-xs text-color=muted-foreground whitespace-nowrap
+    div p18888  tag=port:18888  on=click  : h-flex items-center gap=10 px=8 py=6 rounded-md text-sm cursor-pointer hover:bg=accent
+      icon i  name=globe  : text-color=muted-foreground flex-shrink-0
+      text t  text=':18888 → localhost:18891'  : flex-1 whitespace-nowrap
+      text s  text='OTEL Metrics Dashboard · http'  : text-xs text-color=muted-foreground whitespace-nowrap
+sheet requests  overlay-closable  side=left  size=460  title=Requests
+  div body  : v-flex gap=10 size-full
+    text sum  : text-sm text-color=muted-foreground
+    scroll list  origin='-0 -0'  : flex-1 min-h=0
+      div cards  : v-flex gap=8 pr=4
+        div c1  : v-flex gap=6 p=12 rounded-lg border-1 border-color=border
+          div h  : h-flex items-center gap=8
+            icon i  name=refresh-cw  : text-color=muted-foreground flex-shrink-0
+            text k  text='refresh request'  : text-xs font-medium text-color=muted-foreground flex-1
+            text at  text='1d ago · station76'  : text-xs text-color=muted-foreground
+          text s  text=github  : text-sm font-semibold
+          text l  text='“github” needs a new value: its value is past the lifetime it was given.'  : text-xs
+          text y  text='Needed by “merge-queue: discobox + vm (ibuildthecloud-approved PRs)”.'  : text-xs text-color=muted-foreground
+          div a  : h-flex justify-end gap=6 pt=4
+            button no  outline  sm  label=Dismiss  tag=req:dismiss:station76:refresh-sref_8rsffv9hmh1bc6zk
+            button go  primary  sm  label=Refresh…  tag=req:refresh:station76:refresh-sref_8rsffv9hmh1bc6zk
+        div c2  : v-flex gap=6 p=12 rounded-lg border-1 border-color=border
+          div h  : h-flex items-center gap=8
+            icon i  name=key-round  : text-color=muted-foreground flex-shrink-0
+            text k  text='credential request'  : text-xs font-medium text-color=muted-foreground flex-1
+            text at  text='2d ago · station76'  : text-xs text-color=muted-foreground
+          text s  text=github-goproxy  : text-sm font-semibold
+          text l  text='Discobox “discobox#25 Shrink goproxy fork to the abort fix on v1.9.4” asked for “github-goproxy (GOPROXY_GH_TOKEN)”.'  : text-xs
+          text w1  text='This box: github.com /discobox-ai/goproxy.git/**, /discobox-ai/goproxy/**'  : text-xs font-family=Hack text-color=muted-foreground
+          text y  text='Purpose: discobox#25: push the new branch discobox/abort-failed-upstream-body (v1.9.4 + the abort-on-failed-upstream-body commit) to discobox-ai/goproxy, so discobox can drop the early-bytes half of the fork'  : text-xs text-color=muted-foreground
+          div a  : h-flex justify-end gap=6 pt=4
+            button no  outline  sm  label=Deny  tag=req:deny:station76:credential-sreq_gff3p7gx62js4n6s
+            button go  primary  sm  label=Answer…  tag=req:answer:station76:credential-sreq_gff3p7gx62js4n6s
+    div foot  : h-flex items-center justify-between pt=8 border-t-1 border-color=border
+      text n  text='Answered on each request''s own server.'  : text-xs text-color=muted-foreground
+      button secrets  ghost  sm  icon=key-round  label='Manage secrets'  tag=req:secrets
+dialog rotate  overlay-closable  keyboard  title='Replace the value of disco-ui-test-fca46ae6?'  width=520
+  text d  : text-sm
+  form f  labels=top
+    field value  label='New value'  description='Stored encrypted, and never shown again.'
+      input in  secret  placeholder='Paste the new value'
+  text e  text='Replaces the project credential''s value. Existing grants keep their routes and lifetimes.'  : text-xs text-color=muted-foreground pt=4
+  div actions  : h-flex justify-end gap=8 pt=8
+    button cancel  outline  label=Cancel  tag=rot:cancel
+    button dismiss  outline  label=Dismiss  tag=rot:dismiss  : hidden
+    button ok  primary  label=Replace  tag=rot:save
+dialog secrets  overlay-closable  keyboard  title=Secrets  description='The credentials each server''s default project holds. Values are never shown: a discobox gets a sentinel, swapped for the value only on the way out.'  width=1120
+  div top  : h-flex items-center gap=8
+    select srv  sm  : w=180
+    text n  : text-xs text-color=muted-foreground flex-1
+    button new  primary  sm  icon=plus  label='New secret'  tag=sec:new
+  table list  sm  stripe  columns=<<END  : h=360 mt=8
+name	Name	160
+type	Kind	55
+format	Format	130
+to	Sent to	150
+bind	Bindings	170
+value	Value	175
+limit	Binding limit	90
+made	Created	80
+END
+  div acts  : h-flex items-center gap=8 pt=8
+    text hint  text='Pick a secret, then:'  : text-xs text-color=muted-foreground flex-1
+    button bind  outline  sm  icon=link  label=Bindings  tag=sec:bindings
+    button rot  outline  sm  icon=rotate-ccw-key  label='Replace value'  tag=sec:rotate
+    button del  danger  sm  icon=trash  label=Delete…  tag=sec:delete
+    button done  primary  sm  label=Done  tag=sec:done
 dialog settings  overlay-closable  keyboard  title=Settings  description='Your profile and app preferences'  width=520
   form f  labels=side  label-width=150
     field name  label='Display name'
@@ -20,11 +213,20 @@ END
       switch in  value=on  label='Tell me when a session needs me'  tag=set:notify
   div actions  : h-flex justify-end pt=8
     button done  primary  label=Done  tag=settings:done
+dialog upload  overlay-closable  keyboard  title='Upload from Downloads'  description='Files in your Downloads folder, newest first. Pick one or more.'  width=560
+  text into  : text-sm font-medium
+  list picks  selectable  multiple  searchable  : h=340
+  div actions  : h-flex justify-end gap=8 pt=8
+    button cancel  outline  label=Cancel  tag=upload:cancel
+    button go  primary  label=Upload  icon=upload  tag=upload:go
 popover usermenu  anchor=nav/footer/profile  placement=top-start  : w=240 p=4 v-flex gap=2
   text email  text=darren@example.com  : text-xs text-color=muted-foreground px=8 py=6
   div settings  tag=menu:settings  on=click  : h-flex items-center gap=10 px=8 py=6 rounded-md cursor-pointer hover:bg=accent text-sm
     icon i  name=settings  : text-color=muted-foreground
     text t  text=Settings
+  div secrets  tag=menu:secrets  on=click  : h-flex items-center gap=10 px=8 py=6 rounded-md cursor-pointer hover:bg=accent text-sm
+    icon i  name=key-round  : text-color=muted-foreground
+    text t  text=Secrets
   div keys  tag=menu:keys  on=click  : h-flex items-center gap=10 px=8 py=6 rounded-md cursor-pointer hover:bg=accent text-sm
     icon i  name=keyboard  : text-color=muted-foreground
     text t  text='Keyboard shortcuts'
@@ -35,3 +237,30 @@ popover usermenu  anchor=nav/footer/profile  placement=top-start  : w=240 p=4 v-
   div logout  tag=menu:logout  on=click  : h-flex items-center gap=10 px=8 py=6 rounded-md cursor-pointer hover:bg=accent text-sm
     icon i  name=log-out  : text-color=muted-foreground
     text t  text='Log out'
+popover viewmenu  anchor=nav/header/view  : p=12 v-flex gap=12
+  div cols  : h-flex items-start gap=28
+    div show  : v-flex gap=8
+      text h  text=Show  : text-xs font-semibold text-color=muted-foreground
+      radio-group filter  sm  value=active  items=<<END
+active	Active
+running	Running
+blocked	Needs you
+failed	Failed
+all	All
+END
+    div sort  : v-flex gap=8
+      text h  text='Sort by'  : text-xs font-semibold text-color=muted-foreground
+      radio-group sort  sm  value=newest  items=<<END
+newest	Newest
+oldest	Oldest
+title	Title
+state	State
+END
+    div group  : v-flex gap=8
+      text h  text='Group by'  : text-xs font-semibold text-color=muted-foreground
+      radio-group group  sm  value=server  items=<<END
+server	Server
+state	State
+none	None
+END
+  checkbox nest  sm  label='Nest under parent'  value=on

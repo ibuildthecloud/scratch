@@ -19,9 +19,14 @@ for p in $(cat sessions/*/project | sort -u); do
 done
 cat <<'END'
   div main  : v-flex flex-1 min-w=0 bg=#1a1a1a
-    div bar  : h-flex items-center gap=10 h=38 px=16 flex-shrink-0 bg=#232323 border-b-1 border-color=#2f2f2f
+    div bar  window-drag=on  : h-flex items-center gap=10 h=38 pl=16 flex-shrink-0 bg=#232323 border-b-1 border-color=#2f2f2f
       text title  text='No session'  : text-sm font-medium text-color=#e6e6e6
-      text cwd  : text-xs text-color=#7f848e
-    scroll term  : flex-1 overflow-y-scroll overflow-x-scroll px=18 py=14
-      styled-text screen  text='Select a session on the left.'  : font-family=Hack text-size=13 line-height=19 text-color=#d4d4d4 whitespace-nowrap
+      text cwd  : flex-1 text-xs text-color=#7f848e
+      window-controls wc
+    resizable split  : flex-1 min-h=0
+      panel left
+        scroll term  : size-full overflow-y-scroll overflow-x-scroll px=18 py=14
+          styled-text screen  text='Select a session on the left.'  : font-family=Hack text-size=13 line-height=19 text-color=#d4d4d4 whitespace-nowrap
+      panel right
+        web page  url=https://github.com/discobox-ai/discobox  : size-full
 END

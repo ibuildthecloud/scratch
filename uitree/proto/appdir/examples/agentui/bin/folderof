@@ -1,0 +1,6 @@
+#!/bin/rc
+# folderof NODE ID: the folder an item of the file tree at NODE stands
+# for: itself if it's a folder, else its parent (nothing for a top-level
+# file). From the tree's items, not the files: no round trip to dbx9p.
+awk -F'	' -v 'id='^$2 '
+	$1 == id { if ($0 ~ /icon=folder/) printf "%s", $1; else if ($2 != "-") printf "%s", $2; exit }' $1/items

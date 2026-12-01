@@ -1,0 +1,25 @@
+#!/bin/rc
+# The bindings dialog (over/bindings, bin/bindings; .appdir/bindings.sec
+# is SERVER SECRET). Unbind asks first (over/confirm), then deletes the
+# picked binding.
+b=`{cat .appdir/bindings.sec}
+fn q { sed 's/''/''''/g; s/^/''/; s/$/''/' }
+switch($2) {
+case bnd:done
+	echo close >$win/over/bindings/ctl
+case bnd:unbind
+	id=`{awk '{ print $1; exit }' $win/over/bindings/list/value}
+	if(~ $#id 0) {
+		bin/say info 'Pick a binding in the list first'
+		exit
+	}
+	row=`''{awk -F'	' -v 'id='^$id '$1 == id { printf "%s for %s", $2, $4; exit }' $win/over/bindings/list/rows}
+	echo unbind $b(1) $id >.appdir/confirm
+	{
+		echo 'set over/confirm title=Unbind'
+		echo 'set over/confirm/actions/ok label=Unbind'
+		echo 'set over/confirm/d text='^`''{echo -n 'Take back '^$row^'? The credential stops resolving at once, wherever it is being used. The request that produced it stays approved, because it is history.' | q}
+	} >.appdir/confirm.ctl
+	cat .appdir/confirm.ctl >$win/ctl
+	echo open >$win/over/confirm/ctl
+}

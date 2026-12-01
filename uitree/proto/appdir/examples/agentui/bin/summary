@@ -1,0 +1,22 @@
+#!/bin/rc
+# summary: print the ctl line for the sidebar footer's counts, over every
+# server's default project: sandboxes shown (not stopped or in error),
+# running, and waiting on you (blocked, and each request: bin/requests).
+# index columns: id name title displayState programState parentSandboxId
+# createdAt.
+d=/mnt/discobox
+idx=()
+for(p in $d/servers/*/projects/*) {
+	if(test -d $p && ~ `{cat $p/default} true)
+		idx=($idx $p/index)
+}
+if(~ $#idx 0)
+	exit
+# Waiting counts the requests waiting on you too (bin/requests), and a
+# blocked sandbox once, whether or not it is also asking.
+touch .appdir/requests.tsv
+awk -F'	' 'FILENAME == ".appdir/requests.tsv" { w++; if ($6 != "") asks[$6] = 1; next }
+	$4 != "stopped" && $4 != "error" && $4 != "" { n++ }
+	$4 == "running" { r++ }
+	$5 == "blocked" && !($1 in asks) { w++ }
+	END { printf "set nav/footer/sum text=''%d sandboxes · %d running · %d waiting''\n", n, r, w }' .appdir/requests.tsv $idx

@@ -1,0 +1,21 @@
+#!/bin/rc
+# bindings SERVER SECRET: print the ctl lines that fill the bindings
+# dialog (over/bindings) with what stands on one secret of SERVER's
+# default project: a row per binding (its ID, then the variable, how it is
+# held, who holds it, when it lapses). Unbinding one is
+# handlers/over/bindings/click.
+p=`{bin/defproj $1}
+if(~ $#p 0 || ! test -d $p/secrets/$2) {
+	echo 'notify ''That secret is gone'' type=info'
+	exit gone
+}
+fs=($p/index $p/secrets/$2/name)
+for(h in $p/harness-configs/*/name) {
+	if(test -f $h)
+		fs=($fs $h)
+}
+# The bindings of this secret, found by their secretId.
+for(b in `{grep -l '^'^$2^'$' $p/secret-bindings/*/secretId >[2]/dev/null | sed 's,/secretId$,,'})
+	fs=($fs `{ls $b | grep '/(envVar|use|delegate|raw|targetKind|targetId|expiresAt|parentId|createdBy)$'})
+now=`{date -n}
+awk -v 'now='^$now -f bin/reqlib.awk -f bin/bindings.awk $fs /dev/null

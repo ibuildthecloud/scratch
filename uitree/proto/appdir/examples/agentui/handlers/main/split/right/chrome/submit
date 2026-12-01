@@ -1,0 +1,13 @@
+#!/bin/rc
+# Enter in the url box loads it. No scheme means https. `{} splits on
+# white space, which also drops sed's trailing newline (an address has no
+# spaces).
+u=`{sed 1q $node/value}
+if(~ $#u 0)
+	exit
+u=$u(1)
+if(! ~ $u *://* about:*)
+	u=https://$u
+q=`{echo $u | sed 's/''/''''/g'}
+echo 'set main/split/right/page url='''^$q^''''
+echo 'set main/split/right/chrome/url value='''^$q^''''

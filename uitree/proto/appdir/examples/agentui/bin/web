@@ -1,0 +1,33 @@
+#!/bin/rc
+# web issue|pr|desktop|url URL: print the ctl lines that put the selected
+# sandbox's GitHub issue or pull request (from its tags, live/tags:
+# repo=OWNER/NAME, issue=N, pr=N), its desktop (bin/ports desktop: the
+# forwarded port's http://localhost:LOCAL) or URL in the web pane, and
+# show the pane. The repo tag names the sandbox's
+# primary source repository. The pane keeps its saved width.
+d=/mnt/discobox
+if(! test -s selected)
+	exit
+x=`{cat selected}
+u=()
+switch($1) {
+case desktop
+	u=`{bin/ports desktop}
+case url
+	u=$2
+case *
+	tags=()
+	for(p in $d/servers/$x(1)^/projects/*) {
+		if(test -f $p/sandboxes/$x(2)^/live/tags)
+			tags=$p/sandboxes/$x(2)^/live/tags
+	}
+	if(~ $#tags 0)
+		exit
+	u=`{awk -F'=' -v 'k='^$1 '$1 == "repo" { repo = $2 } $1 == k { n = $2 }
+		END { if (repo != "" && n != "") print "https://github.com/" repo (k == "pr" ? "/pull/" : "/issues/") n }' $tags}
+}
+if(~ $#u 0)
+	exit
+bin/pane right on
+echo 'set main/split/right/page url='''^$u^''''
+echo 'set main/split/right/chrome/url value='''^$u^''''

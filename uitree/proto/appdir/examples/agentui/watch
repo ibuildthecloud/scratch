@@ -1,0 +1,185 @@
+#!/bin/rc
+# watch: keep the sidebar in step with discobox. Runs for the life of the
+# app (runner.rc starts it), in h9, with dbx9p mounted at /mnt/discobox
+# (see mounts). One sidebar group per discobox server, each listing the
+# active sandboxes of its default project; dbx9p's events redraw the group
+# a change touches, and the detail for the selected sandbox.
+d=/mnt/discobox
+if(! test -d $d/servers) {
+	echo watch: $d is not mounted >[1=2]
+	exit nomount
+}
+# send CMD…: run CMD and write all it prints to the window's ctl in one
+# write (a here-value split across writes is refused).
+fn send {
+	$* >.appdir/watch.out
+	if(test -s .appdir/watch.out)
+		cat .appdir/watch.out >$win/ctl
+}
+fn servers {
+	for(x in $d/servers/*) {
+		if(test -d $x)
+			basename $x
+	}
+}
+# all: everything drawn from dbx9p, and the view menu. bin/sidebar draws
+# every group (it makes and removes them as the view's grouping says);
+# bin/requests first, as the sidebar and its summary count its requests.
+fn all {
+	send bin/viewmenu
+	send bin/requests
+	send bin/sidebar
+	send bin/sandbox
+	send bin/summary
+}
+# open NAME: whether the overlay over/NAME is open.
+fn open {
+	test -f $win/over/$1/open && ~ `{cat $win/over/$1/open} on
+}
+# sel PATH: whether PATH is the selected sandbox or under it.
+fn sel {
+	test -s selected && {
+		x=`{cat selected}
+		~ $1 servers/$x(1)^/projects/*/sandboxes/$x(2) servers/$x(1)^/projects/*/sandboxes/$x(2)^/*
+	}
+}
+# Menu choices (the sidebar's view menu) are app-level events, `action ID
+# - via=menu` on $ui/events, which the runner doesn't dispatch (it follows
+# the main window's): hand them to handlers/action, its output to the
+# window's ctl in one write.
+{
+	cat $ui/events | while(ev=`{read}) {
+		if(~ $ev(1) action) {
+			handlers/action $ev(1) $ev(2) $ev(3) >.appdir/action.out
+			if(test -s .appdir/action.out)
+				cat .appdir/action.out >$win/ctl
+		}
+	}
+} &
+# The secrets dialog, redrawn at most every 2s while its server's
+# secrets or bindings change (marked by the event loop below).
+{
+	while() {
+		sleep 2
+		if(test -f .appdir/secrets.dirty) {
+			rm -f .appdir/secrets.dirty
+			if(open secrets) {
+				bin/secrets >.appdir/secrets.watch
+				if(test -s .appdir/secrets.watch)
+					cat .appdir/secrets.watch >$win/ctl
+			}
+		}
+	}
+} &
+while(~ `{servers} '')
+	sleep 1
+# The selected sandbox's ports forwarded (a restart keeps the last one's).
+bin/ports forward
+all
+bin/term start
+# The events that matter, of all dbx9p sends (paths are from its root):
+#	…/sandboxes/SID			new, delete: a sandbox appearing or going
+#	…/sandboxes/SID/live		its state (displayState, parentSandboxId…),
+#	…/sandboxes/SID/live/program	and its program's, from the event stream
+#	…/sandboxes/SID/meta		its title (name), from listing it
+#	…/sandboxes/SID/execs/EID	its terminals (status)
+#	…/sandboxes/SID/ports/PORT	its ports, once forwarded (local, url)
+#	…/approval-requests/KEY		a request waiting on you (bin/requests):
+#					update kind=… when it arrives, delete when
+#					answered
+#	…/secrets/SID, …/secret-bindings/BID	once the secrets dialog has
+#					read them (bin/secrets)
+# A sandbox's other data makes events too once something has read it.
+cat $d/events | while(ev=`{read}) {
+	p=$ev(2)
+	switch($p) {
+	case servers/*/projects/*/sandboxes/*/execs/*/*
+		;
+	case servers/*/projects/*/sandboxes/*/execs/*
+		# The selected sandbox's terminal (bin/term): an exec appearing
+		# or changing state starts the bridge if it isn't running.
+		if(sel $p) {
+			if(~ $ev(1) new || ~ $ev *' status='*)
+				bin/term ensure
+		}
+	case servers/*/projects/*/sandboxes/*/meta
+		# A new title. (The first listing's titles are in the index
+		# already: it lists before it answers.)
+		if(~ $ev(1) update && ~ $ev *' name='*) {
+			s=`{echo $p | awk -F/ '{ print $2 }'}
+			send bin/sidebar $s
+			if(sel $p)
+				send bin/sandbox
+		}
+	case servers/*/projects/*/sandboxes/*/live servers/*/projects/*/sandboxes/*/live/program
+		# Only what the sidebar shows: its state, program or parent.
+		if(~ $ev(1) new || ~ $ev *' displayState='* *' state='* *' parentSandboxId='*) {
+			s=`{echo $p | awk -F/ '{ print $2 }'}
+			send bin/sidebar $s
+			send bin/summary
+			if(sel $p) {
+				if(~ $ev *' displayState='*)
+					bin/ports forward
+				send bin/sandbox
+				if(~ $ev *' displayState='*)
+					bin/term ensure
+			}
+		}
+		if(~ $ev *' tags='*) {
+			if(sel $p)
+				send bin/links
+		}
+	case servers/*/projects/*/sandboxes/*/ports servers/*/projects/*/sandboxes/*/ports/*
+		# The selected sandbox's ports (bin/ports forward forwards
+		# them): one appearing, going, or forwarded somewhere.
+		if(sel $p) {
+			if(~ $ev(1) new delete || ~ $ev *' local='* *' url='* *' serviceName='* *' protocol='*)
+				send bin/links
+		}
+	case servers/*/projects/*/sandboxes/*/*
+		;
+	case servers/*/projects/*/sandboxes/*
+		# A sandbox appearing or going.
+		if(~ $ev(1) new delete) {
+			s=`{echo $p | awk -F/ '{ print $2 }'}
+			send bin/sidebar $s
+			send bin/summary
+			if(sel $p)
+				send bin/sandbox
+		}
+	case servers/*/projects/*/approval-requests/*/*
+		;
+	case servers/*/projects/*/approval-requests/*
+		# The inbox (pending only, polled every 15s): a request
+		# arriving (dbx9p fills a new entry: an update with its kind)
+		# or answered, here or anywhere else. (rc matches a list
+		# subject as its words joined.)
+		if(~ $ev(1) new delete || ~ $ev *' kind='*) {
+			send bin/requests
+			s=`{echo $p | awk -F/ '{ print $2 }'}
+			send bin/sidebar $s
+			send bin/summary
+		}
+	case servers/*/projects/*/secrets/*/* servers/*/projects/*/secret-bindings/*/*
+		;
+	case servers/*/projects/*/secrets/* servers/*/projects/*/secret-bindings/*
+		# The secrets dialog's server's secrets or their bindings, while
+		# it shows them.
+		# A listing loading is an event per entry: mark the dialog for
+		# the loop below to redraw once.
+		if(open secrets && ~ $p servers/`{cat .appdir/secrets.srv}^/*)
+			touch .appdir/secrets.dirty
+	case servers/*/projects/*/*
+		;
+	case servers/*/projects/*
+		if(~ $ev(1) new delete)
+			all
+	case servers/*/*
+		;
+	case servers/*
+		if(~ $ev(1) new delete)
+			all
+	}
+	if(~ $ev(1) resync lost)
+		all
+}

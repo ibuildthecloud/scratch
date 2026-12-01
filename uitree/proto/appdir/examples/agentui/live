@@ -1,0 +1,35 @@
+# Runtime data from discobox: written by watch, bin/sandbox and bin/term,
+# not saved. The terminal's grid is the agent terminal's size.
+main/bar/title text
+main/bar/cwd text
+main/split/left/term gridcols
+main/split/left/term gridrows
+nav/footer/sum text
+# The file panel's listing: runtime data, refilled when it's shown.
+main/split/files/list items
+main/split/files/list expanded
+main/split/files/list value
+# The upload dialog's list (bin/../handlers/main/split/files/bar/upload/click).
+into text
+picks items
+picks value
+# Requests and secrets (bin/requests, bin/secrets): the server's data,
+# refilled at start and on its events (the requests sheet's cards are
+# nodes, so they are saved as the ports popover's are). A secret input's
+# value is never saved (uitree leaves it out of documents); the f/…/in
+# lines say so here too, and keep what was typed in the forms out. (A
+# path is from the overlay's root, so f/name/in would be the settings
+# dialog's display name too: the new secret's name is cleared instead.)
+nav/header/reqs count
+nav/header/reqs/btn tooltip
+body/sum text
+top/srv items
+top/srv value
+top/n text
+list rows
+list value
+sum text
+d text
+f/value/in value
+f/to/in value
+f/format/in value

@@ -1,0 +1,56 @@
+#!/bin/rc
+# ports [forward|desktop|desklabel|url NAME]: the selected sandbox's
+# ports, as dbx9p lists and forwards them (sandboxes/SID/ports/: one
+# directory per port its agent reports, PORT or PORT-udp, with `local` and
+# `url` set while it's forwarded to a loopback port here).
+#
+#	(none)		print the ctl lines for the title bar's ports button
+#			and its popover (over/ports): each forwarded port as
+#			`:PORT → localhost:LOCAL`, a web one clickable
+#	forward		forward the selected sandbox's ports if it's running,
+#			and stop forwarding the one forwarded before
+#			(.appdir/fwd). Run on a pick and when the selected
+#			sandbox's state changes
+#	desktop		print the desktop's URL (the port whose serviceId is
+#			ai.discobox.desktop), if it's forwarded and speaks
+#			http(s); else nothing
+#	desklabel	its label, quoted for ctl (serviceName, else Desktop)
+#	url NAME	print port NAME's URL, if it's a forwarded web port
+d=/mnt/discobox
+sb=()
+if(test -s selected) {
+	x=`{cat selected}
+	for(p in $d/servers/$x(1)^/projects/*) {
+		if(test -d $p/sandboxes/$x(2))
+			sb=$p/sandboxes/$x(2)
+	}
+}
+mode=$1
+if(~ $#mode 0)
+	mode=show
+if(~ $mode forward) {
+	old=()
+	if(test -s .appdir/fwd)
+		old=`{cat .appdir/fwd}
+	new=()
+	if(! ~ $#sb 0 && ~ `{cat $sb/live/displayState} running)
+		new=$sb/ports
+	if(! ~ $#old 0 && ! ~ $"old $"new)
+		echo unforward >$old/ctl
+	if(~ $#new 0) {
+		rm -f .appdir/fwd
+		exit
+	}
+	echo forward >$new/ctl
+	echo $new >.appdir/fwd
+	exit
+}
+# Each port's fields, for bin/ports.awk (it keys them by directory).
+fs=()
+if(! ~ $#sb 0) {
+	for(p in $sb/ports/*) {
+		if(test -d $p)
+			fs=($fs $p/^(port local protocol serviceId serviceName url))
+	}
+}
+awk -v 'mode='^$mode -v 'name='^$"2 -f bin/ports.awk $fs /dev/null

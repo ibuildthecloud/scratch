@@ -1,0 +1,6 @@
+#!/bin/rc
+# The confirmation closed by the user (Esc): a request; answer it at once.
+# Nothing is done (handlers/over/confirm/cancel).
+rm -f .appdir/confirm
+if(! ~ $ev_seq '')
+	echo close seq=$ev_seq >$node/ctl

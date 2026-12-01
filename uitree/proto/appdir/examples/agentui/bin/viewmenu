@@ -1,0 +1,8 @@
+#!/bin/rc
+# viewmenu: print the ctl lines that set the sidebar's view panel
+# (over/viewmenu, a popover the header's filter button opens: Show, Sort by
+# and Group by as columns of radio buttons, and Nest under parent) to the
+# choices in `view` (bin/viewmenu.awk). Changing one runs
+# handlers/over/viewmenu/change.
+touch view
+awk -f bin/viewmenu.awk view

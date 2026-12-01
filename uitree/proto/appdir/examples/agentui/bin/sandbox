@@ -1,0 +1,30 @@
+#!/bin/rc
+# sandbox [nav]: print the ctl lines that show the selected sandbox
+# (`selected`: SERVER ID) in the title bar, and its issue
+# and PR buttons (bin/links). With nav, it was just picked. Run by watch and
+# the sidebar's click handler.
+d=/mnt/discobox
+if(! test -s selected)
+	exit
+x=`{cat selected}
+p=()
+for(q in $d/servers/$x(1)^/projects/*) {
+	if(test -d $q/sandboxes/$x(2))
+		p=$q
+}
+if(~ $#p 0) {
+	echo 'set main/bar/title text=''Sandbox gone'''
+	echo 'set main/bar/cwd text='''^$x(2)^''''
+	exit
+}
+nav=0
+if(~ $1 nav)
+	nav=1
+# One `FIELD<tab>value` line per field: the title, name and states from the
+# project's index (its columns: id name title displayState programState
+# parentSandboxId createdAt), which the event stream keeps current.
+awk -F'	' -v 'id='^$x(2) '$1 == id {
+	printf "title\t%s\nname\t%s\ndisplay\t%s\nprogram\t%s\n", $3, $2, $4, $5
+}' $p/index | awk -v 'srv='^$x(1) -v 'nav='^$nav -f bin/sandbox.awk
+# The title bar's issue and PR buttons, and the web pane they control.
+bin/links $1

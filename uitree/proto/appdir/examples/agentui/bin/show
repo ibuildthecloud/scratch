@@ -13,7 +13,7 @@ if(! test -d $d) {
 fn q { sed 1q $1 | sed 's/''/''''/g; s/^/''/; s/$/''/' }
 echo 'set main/bar/title text='^`''{q $d/title}
 echo 'set main/bar/cwd text='^`''{q $d/cwd}
-echo 'set main/term/screen text=<<ENDTEXT runs=<<ENDRUNS'
+echo 'set main/split/left/term/screen text=<<ENDTEXT runs=<<ENDRUNS'
 cat $d/screen.text
 echo ENDTEXT
 cat $d/screen.runs

@@ -1,0 +1,51 @@
+#!/bin/rc
+# answer SERVER KEY: print the ctl lines that fill the answer dialog
+# (over/answer) for one request in a default project's inbox (KEY is its
+# entry in approval-requests/, credential-… or trust-…), and write
+# .appdir/answer.req, its fields as FIELD<tab>VALUE lines, for its
+# buttons (handlers/over/answer/click).
+# A credential request is answered part by part (bin/answer.awk); a trust
+# request by the certificate to pin and how long.
+d=/mnt/discobox
+s=$1
+k=$2
+e=()
+for(p in $d/servers/$s/projects/*) {
+	if(test -d $p/approval-requests/$k)
+		e=$p/approval-requests/$k
+}
+rm -f .appdir/answer.req
+if(~ $#e 0) {
+	bin/say info 'That request is no longer waiting'
+	exit gone
+}
+p=`{echo $e | sed 's,/approval-requests/.*,,'}
+kind=`{cat $e/kind}
+o=$e/$kind
+fs=($p/index $e/kind $e/json `{ls $o | grep '/(id|sandboxId|createdAt|name|envName|justification|ttlSeconds|host|grantTTLSeconds)$'})
+if(test -f $o/use/add)
+	fs=($fs $o/use/add)
+for(r in $o/use/routes/* $o/delegate/routes/*) {
+	if(test -d $r)
+		fs=($fs $r/^(hosts paths methods))
+}
+switch($kind) {
+case credential
+	# The project's secrets to answer with, and where each may be sent.
+	for(x in $p/secrets/*) {
+		if(test -d $x) {
+			fs=($fs $x/name $x/type)
+			for(r in $x/routes/*) {
+				if(test -d $r)
+					fs=($fs $r/hosts)
+			}
+		}
+	}
+case trust
+	for(c in $o/observedChain/* $o/suppliedCA) {
+		if(test -d $c)
+			fs=($fs $c/^(isCA selfSigned sha256 spkiSha256 subject))
+	}
+}
+now=`{date -n}
+awk -v 'now='^$now -v 'srv='^$s -v 'out=.appdir/answer.req' -f bin/reqlib.awk -f bin/answer.awk $fs /dev/null

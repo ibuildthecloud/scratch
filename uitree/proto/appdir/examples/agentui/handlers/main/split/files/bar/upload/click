@@ -1,0 +1,40 @@
+#!/bin/rc
+# Upload: pick files from the host's Downloads folder (/mnt/downloads,
+# newest first) into the folder selected in the file tree (a file's
+# parent folder, if a file is selected). For when drag and drop can't
+# reach the window (WSLg: Explorer's drags stay in Windows). The dialog
+# is over/upload; its Upload button and a double-click upload
+# (handlers/over/upload).
+t=$win/main/split/files/list
+id=`''{awk '{ printf "%s", $0; exit }' $t/value}
+dir=()
+if(! ~ $id '')
+	dir=`''{bin/folderof $t $id}
+if(~ $#dir 0 || ! ~ $dir /mnt/discobox/*/files /mnt/discobox/*/files/*) {
+	echo 'notify ''Select a folder in Files to upload into'' type=info'
+	exit
+}
+if(! test -d /mnt/downloads) {
+	echo 'notify ''No Downloads folder: see the app''''s mounts file'' type=error'
+	exit
+}
+echo -n $dir >.appdir/upload.dir
+# Files only, newest first; a row's ID is its line in upload.names.
+ls -ltpQ /mnt/downloads | awk '$1 !~ /^d/ {
+	for (i = 1; i <= 9; i++)
+		sub(/^[^ ]+ +/, "")
+	print
+}' >.appdir/upload.names
+awk '{ printf "%d\t%s\ticon=file\n", NR, $0 }' .appdir/upload.names >.appdir/upload.items
+where=`''{awk -F'	' -v 'id='^$dir '$1 == id { sub(/  .*/, "", $3); printf "%s", $3; exit }' $t/items}
+q=`''{echo -n $where | awk '{ gsub(/''/, "''''"); printf "%s", $0 }'}
+{
+	echo 'set over/upload/into text=''Into '^$q^''''
+	echo 'set over/upload/picks value='''''
+	echo 'set over/upload/picks items=<<END'
+	cat .appdir/upload.items
+	echo END
+} >.appdir/upload.ctl
+cat .appdir/upload.ctl >$win/ctl
+rm -f .appdir/upload.ctl .appdir/upload.items
+echo open >$win/over/upload/ctl

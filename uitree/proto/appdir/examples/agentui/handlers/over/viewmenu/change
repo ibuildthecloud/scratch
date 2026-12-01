@@ -1,0 +1,12 @@
+#!/bin/rc
+# The view panel (over/viewmenu): a radio group (filter, sort, group) or
+# the nest checkbox changed. The node's name is the view key, its value the
+# choice: write it to `view` (bin/view.awk) and redraw the sidebar.
+k=`{basename $3}
+switch($k) {
+case filter sort group nest
+	touch view
+	awk -v 'id=view-'^$k^'-'^$ev_value -f bin/view.awk view >view.new
+	mv view.new view
+	bin/sidebar
+}

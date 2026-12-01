@@ -1,0 +1,15 @@
+#!/bin/rc
+# webpane hide|show [CLOSING]: the ctl line that takes the web pane's
+# height away while one of the app's dialogs or sheets is open, and gives
+# it back once none is (but CLOSING, which may not read closed yet). The page is a native view, drawn over anything GPUI draws,
+# overlays included (see handlers/over/ports/open).
+switch($1) {
+case hide
+	echo 'set main/split/right/page : flex-none h=0 min-h=0'
+case show
+	for(o in requests answer secrets newsecret rotate bindings confirm settings upload ports) {
+		if(! ~ $o $2 && test -f $win/over/$o/open && ~ `{cat $win/over/$o/open} on)
+			exit
+	}
+	echo 'set main/split/right/page : flex-1 min-h=0'
+}

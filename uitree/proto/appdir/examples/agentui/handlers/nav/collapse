@@ -1,14 +1,20 @@
 #!/bin/rc
 # The sidebar's toggle sends collapse with value=on|off. Collapsed, the
-# rail is icon-wide: the footer button keeps only its icon and the
-# summary hides.
+# rail is icon-wide: the header keeps only the logo, the footer button
+# keeps only its icon and the summary hides.
 if(~ $ev_value on) {
 	echo 'set nav/footer/new label= : w-full'
 	echo 'set nav/footer/sum : hidden'
 	echo 'set nav/footer : v-flex items-center gap=8 py=4'
+	echo 'set nav/header/t : hidden'
+	echo 'set nav/header/view : hidden'
+	echo 'set nav/header : h-flex items-center justify-center'
 }
 if not {
 	echo 'set nav/footer/new label=''New session'' : w-full'
 	echo 'set nav/footer/sum : text-xs text-color=muted-foreground px=2'
 	echo 'set nav/footer : v-flex gap=8 p=4 w-full'
+	echo 'set nav/header/t : text-sm font-semibold flex-1'
+	echo 'set nav/header/view : flex-shrink-0'
+	echo 'set nav/header : h-flex items-center gap=8 px=4 flex-1'
 }

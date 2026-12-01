@@ -1,0 +1,62 @@
+#!/bin/rc
+# rotate refresh SERVER PROJECT KIND ID | rotate replace SERVER SECRET:
+# open the value dialog (over/rotate) to write a token secret a new
+# value: answering a refresh request (Refresh, or Dismiss to keep the
+# value), or replacing it from the secrets dialog. .appdir/rotate.req
+# says which (MODE SERVER PROJECT SECRET [REQUEST]) for
+# handlers/over/rotate/click. The value is read from the dialog's secret
+# input when it is sent, never kept.
+d=/mnt/discobox
+mode=$1
+s=$2
+switch($mode) {
+case refresh
+	pid=$3
+	rid=$5
+	p=$d/servers/$s/projects/$pid
+	e=$p/approval-requests/refresh-$rid/refresh
+	if(! test -d $e) {
+		bin/say info 'That request is no longer waiting'
+		exit gone
+	}
+	sec=`{cat $e/secretId}
+	why='its value is past the lifetime it was given'
+	if(! ~ `{cat $e/cause} stale)
+		why='an upstream refused its value'
+	title='Refresh '
+	ok=Refresh
+	dis=''
+case replace
+	p=`{bin/defproj $s}
+	sec=$3
+	rid=()
+	why=()
+	title='Replace the value of '
+	ok=Replace
+	dis=' hidden'
+}
+if(! test -d $p/secrets/$sec) {
+	bin/say error 'Its secret is gone'
+	exit gone
+}
+name=`''{awk '{ printf "%s", $0; exit }' $p/secrets/$sec/name}
+if(~ `{cat $p/secrets/$sec/type} oauth) {
+	bin/say warning 'Replacing an OAuth credential means its access token too: use the discobox CLI (discobox admin secret update)'
+	exit oauth
+}
+pid=`{basename $p}
+echo $mode $s $pid $sec $rid >.appdir/rotate.req
+fn q { sed 's/''/''''/g; s/^/''/; s/$/''/' }
+{
+	echo 'set over/rotate title='^`''{echo -n $title^$name^'?' | q}
+	if(~ $mode refresh)
+		echo 'set over/rotate/d text='^`''{echo -n '“'^$name^'” on '^$s^' needs a new value: '^$why^'.' | q}
+	if not
+		echo 'set over/rotate/d text='^`''{echo -n 'A new value for “'^$name^'” on '^$s^'.' | q}
+	echo 'set over/rotate/f/value/in value='''''
+	echo 'set over/rotate/actions/dismiss :'^$dis
+	echo 'set over/rotate/actions/ok label='^$ok
+} >.appdir/rotate.out
+cat .appdir/rotate.out >$win/ctl
+echo open >$win/over/rotate/ctl
+bin/webpane hide

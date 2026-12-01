@@ -1,0 +1,12 @@
+#!/bin/rc
+# The browser bar's buttons: back, forward and reload are the web node's
+# own verbs, so the page does them without a round trip through here.
+page=$win/main/split/right/page
+switch($3) {
+case */chrome/back
+	echo back >$page/ctl
+case */chrome/forward
+	echo forward >$page/ctl
+case */chrome/reload
+	echo reload >$page/ctl
+}

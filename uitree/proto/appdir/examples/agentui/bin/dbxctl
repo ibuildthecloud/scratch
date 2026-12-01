@@ -1,0 +1,13 @@
+#!/bin/rc
+# dbxctl CTL LINE: write one ctl line to dbx9p (a request's approve, a
+# secret's new). A refusal is the write's error, which h9 gives with
+# dbx9p's text (Linux's mount says only "Unknown error 526"): print it
+# and fail. LINE may carry a secret value; it goes to the file and
+# nowhere else: nothing here prints or logs it.
+f=$1
+shift
+err=`''{ { echo $* >$f } >[2=1] }
+if(! ~ $err '') {
+	echo -n $err | awk '{ sub(/^echo: write error: /, ""); printf "%s%s", (NR > 1 ? " " : ""), $0 }'
+	exit refused
+}

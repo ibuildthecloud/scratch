@@ -1,0 +1,36 @@
+#!/bin/rc
+# The requests sheet (over/requests, bin/requests). A card's buttons are
+# tagged req:VERB:SERVER:KEY, KEY its inbox entry (credential-sreq_…):
+#	answer	a credential or trust request: the answer dialog (bin/answer)
+#	refresh	a refresh request: a new value for its secret (bin/rotate)
+#	deny dismiss approve	at once, on the request's own resource
+#			(bin/decide); approve only adoption and API access
+# and the footer's Manage secrets opens the secrets dialog.
+switch($2) {
+case req:secrets
+	echo close >$win/over/requests/ctl
+	exec bin/opensecrets
+case req:*
+	x=`{echo $2 | sed 's/^req://; s/:/ /g'}
+	verb=$x(1)
+	s=$x(2)
+	k=$x(3)
+	# Its project, kind and ID, as bin/requests last drew it.
+	r=`{awk -F'	' -v 's='^$s -v 'k='^$k '$1 == s && $3 == k { print $2, $4, $5; exit }' .appdir/requests.tsv}
+	if(~ $#r 0) {
+		bin/say info 'That request is no longer waiting'
+		bin/requests
+		exit
+	}
+	switch($verb) {
+	case answer
+		bin/answer $s $k >.appdir/answer.out
+		cat .appdir/answer.out >$win/ctl
+		if(test -s .appdir/answer.req)
+			echo open >$win/over/answer/ctl
+	case refresh
+		bin/rotate refresh $s $r
+	case deny dismiss approve
+		bin/decide $verb $s $r
+	}
+}

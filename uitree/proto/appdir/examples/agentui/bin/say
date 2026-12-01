@@ -1,0 +1,8 @@
+#!/bin/rc
+# say TYPE TEXT…: print the window ctl line for a notification (info,
+# success, warning or error), for a handler's output (bin/say.awk). A
+# handler sending a secret value sets $secretval while it does: if TEXT
+# holds it (a server's message quoting what it was sent), it isn't shown.
+t=$1
+shift
+echo -n $"* | awk -v 't='^$t -f bin/say.awk

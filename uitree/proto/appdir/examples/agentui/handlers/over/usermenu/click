@@ -6,6 +6,8 @@ echo close >$win/over/usermenu/ctl
 switch($2) {
 case menu:settings
 	echo open >$win/over/settings/ctl
+case menu:secrets
+	exec bin/opensecrets
 case menu:keys
 	echo 'notify ''Keyboard shortcuts: not built yet'''
 case menu:help

@@ -1,0 +1,17 @@
+#!/bin/rc
+# open issue|pr|desktop: the title bar's issue, PR or desktop button was
+# clicked. It's a
+# toggle: the one that's on turns off and hides the web pane; otherwise it
+# turns on and the web pane shows that page. Prints the ctl lines.
+mode=none
+if(test -s .appdir/webmode)
+	mode=`{cat .appdir/webmode}
+if(~ $mode $1) {
+	bin/pane right off
+	echo none >.appdir/webmode
+	bin/links
+	exit
+}
+echo $1 >.appdir/webmode
+bin/links
+bin/web $1

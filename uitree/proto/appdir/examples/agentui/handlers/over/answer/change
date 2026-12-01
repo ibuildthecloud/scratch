@@ -1,0 +1,14 @@
+#!/bin/rc
+# The answer dialog's Existing bindings: say what approving does then
+# (the TUI's words).
+if(! ~ $3 over/answer/body/f/bind/in || ! test -s .appdir/answer.req)
+	exit
+name=`''{awk -F'	' '$1 == "name" { printf "%s", $2; exit }' .appdir/answer.req}
+if(~ $ev_value add)
+	e='Approving adds these routes alongside the existing rules for “'^$name^'” in this box.'
+if not
+	e='Approving replaces any existing rules for “'^$name^'” in this box, across all variables.'
+if(grep -s '^parts	.*delegate' .appdir/answer.req)
+	e=$e^' Approval replaces its workers'' rules for '^$name^'.'
+e=$e^' An answer decides every part; Deny leaves the box as it is.'
+echo 'set over/answer/body/effect text='^`''{echo -n $e | awk '{ gsub(/''/, "''''"); printf "''%s''", $0 }'}

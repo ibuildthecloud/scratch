@@ -1,0 +1,12 @@
+#!/bin/rc
+# Actions with no node: menu items (`action ID - via=menu`). The sidebar's
+# view menu (bin/viewmenu) sends view-KEY-VALUE and view-nest; each changes
+# `view` (bin/view.awk) and redraws the menu and the sidebar.
+switch($2) {
+case view-*
+	touch view
+	awk -v 'id='^$2 -f bin/view.awk view >view.new
+	mv view.new view
+	bin/viewmenu
+	bin/sidebar
+}

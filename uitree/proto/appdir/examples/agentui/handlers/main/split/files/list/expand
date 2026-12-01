@@ -1,0 +1,5 @@
+#!/bin/rc
+# A folder in the file tree opened: list it, if it hasn't been yet (it
+# still has its placeholder child, ID/…).
+if(~ $ev_value on && grep -s '^'^$ev_id^'/…	' $node/items)
+	exec bin/dirtree $node $ev_id

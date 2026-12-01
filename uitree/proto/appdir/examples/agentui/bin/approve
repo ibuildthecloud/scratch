@@ -1,0 +1,74 @@
+#!/bin/rc
+# approve: the verb and k=v arguments an approval of the request in the
+# answer dialog sends, from its form (bin/answer drew it; .appdir/answer.req
+# holds the request's fields), one word per line: approve and its
+# arguments, or deny if every part is denied (as the TUI answers). If
+# the form can't be sent it says why in a notification and fails.
+#
+# A credential request: secretId, and for each part it has (use: this
+# box; delegate: its workers) its decision, lifetime and route scope; the
+# use part also as add or replace, and when it replaces, the box's own
+# binding of another secret that now delivers the variable (replaces,
+# which the server requires then). A trust request: the pin and how long.
+fn get { awk -F'	' -v 'k='^$1 '$1 == k { print $2; exit }' .appdir/answer.req }
+fn val { awk '{ printf "%s", $0; exit }' $win/over/answer/body/f/$1/in/value }
+# part PART dec|scope: a part's decision or route scope.
+fn part { awk '{ printf "%s", $0; exit }' $win/over/answer/body/f/$1/x/$2/value }
+fn fail {
+	bin/say error $* >$win/ctl
+	exit bad
+}
+switch(`{get kind}) {
+case trust
+	pin=`{val pin | sed 's/:/ /'}
+	if(! ~ $#pin 2)
+		fail 'The host showed no certificate to pin'
+	echo approve
+	echo pin.kind'='$pin(1)
+	echo pin.sha256'='$pin(2)
+	echo grantTTLSeconds'='`{val dur}
+case credential
+	parts=`{get parts}
+	sec=`{val cred}
+	life=`{val life}
+	n=0
+	for(x in $parts) {
+		if(~ `{part $x dec} approve)
+			n=`{echo $n + 1 | hoc}
+	}
+	if(~ $n 0) {
+		echo deny
+		exit
+	}
+	if(~ $#sec 0 || ~ $sec -)
+		fail 'Pick a saved credential to approve with (add one in Secrets)'
+	echo approve
+	echo secretId'='$sec
+	for(x in $parts) {
+		d=`{part $x dec}
+		echo $x.decision'='$d
+		if(~ $d approve) {
+			echo $x.ttlSeconds'='$life
+			echo $x.scope'='`{part $x scope}
+		}
+	}
+	if(~ use $parts && ~ `{part use dec} approve) {
+		as=`{val bind}
+		echo use.as'='$as
+		if(~ $as replace) {
+			# The box's own binding of another secret that delivers
+			# the variable now.
+			p=/mnt/discobox/servers/`{get server}^/projects/`{get project}
+			sb=`{get sandbox}
+			env=`{get env}
+			for(b in `{grep -l '^'^$sb^'$' $p/secret-bindings/*/targetId >[2]/dev/null | sed 's,/targetId$,,'}) {
+				if(~ `{cat $b/targetKind} sandbox && ~ `{cat $b/envVar} $env && ~ `{cat $b/use} true && ! ~ `{cat $b/adds} true && ! ~ `{cat $b/secretId} $sec)
+					echo use.replaces'='`{basename $b}
+			}
+		}
+	}
+case *
+	fail 'Nothing to approve'
+}
+
+exit ''

@@ -1,0 +1,9 @@
+#!/bin/rc
+# defproj SERVER: print the path of SERVER's default project in dbx9p, if
+# it has one.
+for(p in /mnt/discobox/servers/$1/projects/*) {
+	if(test -d $p && ~ `{cat $p/default} true) {
+		echo $p
+		exit
+	}
+}

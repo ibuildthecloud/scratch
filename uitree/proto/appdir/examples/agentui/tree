@@ -1,80 +1,65 @@
 div root  : h-flex items-stretch size-full bg=background
   sidebar nav  : flex-shrink-0
-    sidebar-group agentui  label=agentui
-      sidebar-item sidebar  label='Sidebar layout'  icon=circle-check
-    sidebar-group hyper9  label=hyper9
-      sidebar-item kvm  active  label='KVM backend'  icon=circle-dot
-    sidebar-group uitree  label=uitree
-      sidebar-item appdir  label='appdir runner'  icon=circle-alert  badge='needs you'
-      sidebar-item resize-test  label='Fix flaky resize test'  icon=loader-circle
-    sidebar-group web  label=web
-      sidebar-item search  label='Docs search'  icon=loader-circle
-    div header  : h-flex items-center gap=8 px=4
-      icon logo  name=sparkles  : text-color=#d97757
-      text t  text=Agents  : text-sm font-semibold
+    div header  window-drag=on  : h-flex items-center gap=8 px=4 flex-1
+      img logo  src=@logo  : w=20 h=20 flex-shrink-0
+      text t  text=Disco  : text-sm font-semibold flex-1
+      badge reqs  sm  : flex-shrink-0
+        button btn  ghost  xs  icon=key-round
+      button view  ghost  xs  icon=list-filter  tooltip='Filter, sort and group'  : flex-shrink-0
     div footer  : v-flex gap=8 p=4 w-full
       button new  outline  label='New session'  icon=message-square-plus  tag=new  : w-full
-      text sum  text='5 sessions · 2 running · 1 waiting'  : text-xs text-color=muted-foreground px=2
+      text sum  : text-xs text-color=muted-foreground px=2
       div profile  tag=profile  on=click  : h-flex items-center gap=10 px=6 py=6 w-full rounded-md cursor-pointer hover:bg=accent
         avatar pfp  sm  src=@pfp  name='Darren Shepherd'
         div who  : v-flex flex-1 min-w=0
           text name  text='Darren Shepherd'  : text-sm font-medium truncate
           text plan  text='Max plan'  : text-xs text-color=muted-foreground
         icon more  name=chevrons-up-down  : text-color=muted-foreground
+    sidebar-group beenie  label=beenie
+    sidebar-group discobox  label=discobox
+    sidebar-group station76  label=station76
+      sidebar-item sbx_5n9hh22e7pjzsj2t  label='Discobox manager'  icon=circle-check
+        sidebar-item sbx_2kh6zzscedk4k32w  label='vm#238 Archil mount wildcard hosts: cross-account reach?'  icon=circle-pause
+        sidebar-item sbx_9p77ez77zbzpdx74  label='discobox#1118 → PR 1832: pool hands over without cutting streams'  icon=loader-circle
+        sidebar-item sbx_fekabem0tktn2a81  label='discobox#25 Shrink goproxy fork to the abort fix on v1.9.4'  icon=circle-alert  badge=request
+        sidebar-item sbx_8w4wht9d28qfnz60  label='discobox#1639 archil box dies on docker container create'  icon=circle-pause
+        sidebar-item sbx_8sdgx3rjyamdk7ng  label='discobox#1600 → PR #1841 Live run: box on a pool not yet up'  icon=circle-check
+        sidebar-item sbx_ecgy7bavgsar7b9w  label='Merge score: vm'  icon=loader-circle
+        sidebar-item sbx_wgyen6jva9x2tgtz  label='Merge score: discobox'  icon=loader-circle
+        sidebar-item sbx_7ne8yqr6rdr64yys  label='vm: process check for bot PRs'  icon=loader-circle
+        sidebar-item sbx_109tae6v6m6jftc9  label='discobox: Process check on bot PRs'  icon=loader-circle
+        sidebar-item sbx_snyh5s9z06pk5n6n  active  label='discobox prototype: PR review reports'  icon=circle-check
+        sidebar-item sbx_qv6fqq400xw6q0vf  label='merge-queue: discobox + vm (ibuildthecloud-approved PRs)'  icon=circle-alert  badge=request
+        sidebar-item sbx_dq8tc76vvhpx6xjt  label='Merge gate: discobox + vm (rebase auto-merge)'  icon=loader-circle
+        sidebar-item sbx_zv2062bab6hz08gd  label='discobox#1098 Pool reports not-ready when its disk is nearly full'  icon=circle-pause
   div main  : v-flex flex-1 min-w=0 bg=#1a1a1a
-    div bar  : h-flex items-center gap=10 h=38 px=16 flex-shrink-0 bg=#232323 border-b-1 border-color=#2f2f2f
-      text title  text='KVM backend'  : text-sm font-medium text-color=#e6e6e6
-      text cwd  text=~/src/hyper9  : text-xs text-color=#7f848e
-    scroll term  origin='-0 -0'  : flex-1 overflow-y-scroll overflow-x-scroll px=18 py=14
-      styled-text screen  text=<<END  runs=<<END2  : font-family=Hack text-size=13 line-height=19 text-color=#d4d4d4 whitespace-nowrap
-╭────────────────────────────────────────────────────────────╮
-│ ✻ Welcome to Claude Code!                                  │
-│                                                            │
-│   /help for help, /status for your current setup           │
-│                                                            │
-│   cwd: ~/src/hyper9                                        │
-╰────────────────────────────────────────────────────────────╯
-
- Tips for getting started:
-
- 1. Ask Claude to create a new app or clone a repository
- 2. Use Claude to help with file analysis, editing, bash commands and git
- 3. Be as specific as you would with another engineer for the best results
- 4. ✓ Run /init to create a CLAUDE.md file with instructions for Claude
-
-╭──────────────────────────────────────────────────────────────────────────────────────────────╮
-│ > Try "how does the native backend differ from KVM?"                                         │
-╰──────────────────────────────────────────────────────────────────────────────────────────────╯
-  ? for shortcuts
+    div bar  window-drag=on  order='title cwd issue pr desktop ports files debug wc'  : h-flex items-center gap=10 h=38 pl=16 flex-shrink-0 bg=#232323 border-b-1 border-color=#2f2f2f
+      text title  : text-sm font-medium text-color=#e6e6e6
+      text cwd  : flex-1 text-xs text-color=#7f848e
+      window-controls wc
+      button issue  ghost  sm  icon=circle-dot  tooltip='Issue discobox-ai/discobox#1818'  : hidden
+      button pr  ghost  sm  icon=git-pull-request  tooltip='Pull request discobox-ai/discobox#1833'  : hidden
+      button desktop  ghost  sm  icon=monitor  tooltip=Desktop  : flex-shrink-0
+      button ports  ghost  sm  icon=ethernet-port  tooltip='Forwarded ports (7)'  : flex-shrink-0
+      button files  ghost  sm  icon=folder  tooltip=Files  : flex-shrink-0
+      button debug  ghost  sm  icon=bug  tooltip='Debug: the app''s namespace'  : flex-shrink-0
+    resizable split  order=left  : flex-1 min-h=0
+      panel left  size=770
+        terminal term  : size-full p=8 bg=#141414
+      panel right  size=450  : v-flex
+        div chrome  : h-flex items-center gap=2 h=38 px=6 flex-shrink-0 bg=#232323 border-b-1 border-color=#2f2f2f
+          button back  ghost  sm  icon=arrow-left  tooltip=Back
+          button forward  ghost  sm  icon=arrow-right  tooltip=Forward
+          button reload  ghost  sm  icon=rotate-cw  tooltip=Reload
+          input url  sm  placeholder='Search or enter address'  value=http://localhost:6903/  : flex-1 ml=4
+        web page  url=http://localhost:6903  result=<<END  : flex-1 min-h=0
+eval@[native code]
+@https://github.com/discobox-ai/discobox:1:337
+global code@https://github.com/discobox-ai/discobox:1:445
 END
-0 186 text-color=#d97757
-187 3 text-color=#d97757
-191 3 text-color=#d97757
-206 11 font-bold
-252 3 text-color=#d97757
-256 3 text-color=#d97757
-319 3 text-color=#d97757
-323 3 text-color=#d97757
-329 46 text-color=#7f848e
-386 3 text-color=#d97757
-390 3 text-color=#d97757
-453 3 text-color=#d97757
-457 3 text-color=#d97757
-463 17 text-color=#7f848e
-520 3 text-color=#d97757
-524 186 text-color=#d97757
-713 25 text-color=#7f848e
-741 55 text-color=#7f848e
-798 72 text-color=#7f848e
-872 73 text-color=#7f848e
-947 2 text-color=#7f848e
-950 3 text-color=#4eba65
-954 65 text-color=#7f848e
-1021 288 text-color=#7f848e
-1310 3 text-color=#7f848e
-1314 1 text-color=#ffffff
-1316 50 text-color=#7f848e
-1407 3 text-color=#7f848e
-1411 288 text-color=#7f848e
-1702 15 text-color=#7f848e
-END2
+      panel files  size=215.3  order='bar list'  : v-flex
+        tree list  selectable  drop=file  : flex-1 min-h=0
+        div bar  : h-flex items-center gap=2 h=38 pl=12 pr=6 flex-shrink-0 bg=#232323 border-b-1 border-color=#2f2f2f
+          text title  text=Files  : flex-1 text-xs font-medium text-color=#7f848e
+          button upload  ghost  sm  icon=upload  tooltip='Upload from Downloads into the selected folder'
+          button download  ghost  sm  icon=download  tooltip='Download the selected file to Downloads'

@@ -1,0 +1,52 @@
+#!/bin/rc
+# The new secret dialog (over/newsecret): Create sends the form as one
+# `secrets/ctl new` (a token: name, value.token, routes from the hosts
+# typed, the binding limit, how long a value lasts, its sentinel format,
+# allowRaw) to the server the secrets dialog shows. The value is read from
+# the secret input now, sent and cleared; it is in $secretval (bin/say
+# keeps it out of a notification) and the ctl line, nowhere else.
+s=`{cat .appdir/secrets.srv}
+p=`{bin/defproj $s}
+f=$win/over/newsecret/f
+fn val { awk '{ printf "%s", $0; exit }' $f/$1/in/value }
+fn q { awk 'BEGIN { s = ENVIRON["x"]; gsub(/''/, "''''", s); printf "''%s''", s }' }
+fn clear { echo 'set over/newsecret/f/value/in value=''''' }
+switch($2) {
+case new:cancel
+	clear
+	echo close >$win/over/newsecret/ctl
+case new:create
+	secretval=`''{val value}
+	clear
+	name=`''{val name}
+	to=`{val to}
+	if(~ $name '' || ~ $#to 0 || ~ $secretval '') {
+		bin/say warning 'A secret needs a name, where it may be sent, and its value'
+		secretval=()
+		exit
+	}
+	# Routes: one, for every host typed.
+	hosts=`''{echo $to | awk '{ for (i = 1; i <= NF; i++) { gsub(/["\\]/, "", $i); printf "%s\"%s\"", (i > 1 ? "," : ""), $i } }'}
+	args=(name'='`''{x=$name q} type'='token 'routes=[{"hosts":['^$hosts^']}]' maxBindingTTLSeconds'='`{val limit})
+	l=`{val lasts}
+	if(! ~ $l 0)
+		args=($args ttlSeconds'='$l)
+	fmt=`''{val format}
+	if(! ~ $fmt '')
+		args=($args format'='`''{x=$fmt q})
+	if(~ `{val raw} on)
+		args=($args allowRaw'='true)
+	err=`''{bin/dbxctl $p/secrets/ctl new $args value.token'='`''{x=$secretval q}}
+	if(! ~ $err '') {
+		bin/say error 'Could not create '^$name^': '^$err
+		secretval=()
+		exit
+	}
+	secretval=()
+	for(x in name to format)
+		echo 'set over/newsecret/f/'^$x^'/in value='''''
+	echo close >$win/over/newsecret/ctl
+	bin/say success 'Created '^$name^' on '^$s
+	echo refresh >$p/secrets/ctl >[2]/dev/null
+	bin/secrets $s
+}

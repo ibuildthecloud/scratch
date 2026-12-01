@@ -1,0 +1,3 @@
+#!/bin/rc
+# The title bar's PR button: the sandbox's pull request in the web pane.
+exec bin/open pr

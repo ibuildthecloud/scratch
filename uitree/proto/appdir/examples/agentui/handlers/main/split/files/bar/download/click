@@ -1,0 +1,28 @@
+#!/bin/rc
+# Download: the file selected in the file tree, copied into the host's
+# Downloads folder (mounted at /mnt/downloads: see mounts) under its own
+# name, or `NAME (1)`, … if that's taken (bin/upload). Dragging a file out
+# of the window to Explorer isn't possible here (the GPUI host can hand a
+# drag to the OS only on Wayland), so this is how a file leaves the box.
+t=$win/main/split/files/list
+id=`''{awk '{ printf "%s", $0; exit }' $t/value}
+if(! ~ $id /mnt/discobox/*/files/*) {
+	echo 'notify ''Select a file to download'' type=info'
+	exit
+}
+if(! test -d /mnt/downloads) {
+	echo 'notify ''No Downloads folder: see the app''''s mounts file'' type=error'
+	exit
+}
+if(test -d $id) {
+	echo 'notify ''Select a file: folders aren''''t downloaded'' type=info'
+	exit
+}
+name=`''{echo -n $id | awk '{ sub(/.*\//, ""); printf "%s", $0 }'}
+# Beside the handlers: a big file takes a while.
+{
+	if(new=`''{bin/upload $id /mnt/downloads $name})
+		bin/notify success 'Downloaded '^$new^' to Downloads'
+	if not
+		bin/notify error 'Couldn''t download '^$name^' (see .appdir.log)'
+} >/dev/null >>[2].appdir.log </dev/null &

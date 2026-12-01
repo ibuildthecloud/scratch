@@ -1,0 +1,6 @@
+#!/bin/rc
+# notify TYPE TEXT...: a notification in the window (info, success,
+# warning or error), for scripts that run outside a handler's output.
+t=$1
+shift
+echo 'notify '''^`''{echo -n $"* | awk '{ gsub(/''/, "''''"); printf "%s", $0 }'}^''' type='^$t >$win/ctl

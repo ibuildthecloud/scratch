@@ -1,0 +1,12 @@
+#!/bin/rc
+# The title bar's folder button: shows or hides the file tree, loading the
+# selected sandbox's files when it opens.
+if(~ files `{cat $win/main/split/order}) {
+	bin/pane files off
+	echo 'set main/bar/files selected=off'
+}
+if not {
+	bin/pane files on
+	echo 'set main/bar/files selected=on'
+	bin/files
+}

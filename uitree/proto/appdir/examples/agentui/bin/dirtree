@@ -1,0 +1,59 @@
+#!/bin/rc
+# dirtree NODE DIR [top]: list DIR, a directory in the app's namespace (any
+# 9P server mounted there: $ui, /mnt/discobox, the root), into the tree
+# node at NODE (its directory under $ui), writing the node's items file.
+# Item IDs are absolute paths. Each folder gets a placeholder child
+# (ID/…, disabled: shown while it loads, not a row to select) so it can be
+# opened before it's listed; opening one calls this again for it.
+#
+# With top, DIR's entries are the whole tree. Otherwise they're merged in
+# as DIR's children: this lists a folder for the first time (its
+# placeholder goes) and lists it again after a change (an upload): new
+# entries come in, gone ones go with everything under them, and folders
+# still there keep what's listed under them. Only names and directory
+# bits are read (one directory read, ls -l), never a file's contents (an
+# events file would block). Names may have spaces (ls -Q prints them
+# unquoted; the fields before the name are dropped).
+node=$1
+dir=$2
+top=$"3
+t=/tmp/dirtree.$pid
+ls -lpQ $dir >[2]/dev/null | awk '
+	{
+		d = substr($1, 1, 1) == "d"
+		for (i = 1; i <= 9; i++)
+			sub(/^[^ ]+ +/, "")
+		print (d ? "d" : "f") "\t" $0
+	}' | sort -u | awk -F'	' -v 'dir='^$dir -v 'top='^$top '
+	{
+		id = (dir == "/" ? "" : dir) "/" $2
+		par = (top == "top" ? "-" : dir)
+	}
+	$1 == "d" { printf "%s\t%s\t%s\ticon=folder\n%s/…\t%s\t…\tdisabled\n", id, par, $2, id, id }
+	$1 == "f" { printf "%s\t%s\t%s\ticon=file\n", id, par, $2 }' >$t
+if(~ $top top) {
+	if(! test -s $t)
+		echo 'empty	-	(empty)' >$t
+	cat $t >$node/items
+}
+if not {
+	# The new listing (first file), then the items: DIR's old children go
+	# (those still there come back from the listing, in its order), and
+	# with a gone one everything under it. A folder that was there keeps
+	# its rows, so its new placeholder is left out.
+	awk -F'	' -v 'dir='^$dir '
+		FILENAME == ARGV[1] { nl[++n] = $0; isnew[$1] = 1; next }
+		$2 == dir { if ($1 in isnew) had[$1] = 1; else gone[$1] = 1; next }
+		($2 in gone) { gone[$1] = 1; next }
+		{ print }
+		END {
+			for (i = 1; i <= n; i++) {
+				split(nl[i], f, "	")
+				if (f[2] != dir && (f[2] in had))
+					continue
+				print nl[i]
+			}
+		}' $t $node/items >$t.all
+	cat $t.all >$node/items
+}
+rm -f $t $t.all

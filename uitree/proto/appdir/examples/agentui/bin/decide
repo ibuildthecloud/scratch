@@ -1,0 +1,55 @@
+#!/bin/rc
+# decide VERB SERVER PROJECT KIND ID [ARG…]: answer one request on its own
+# resource (approve, deny or dismiss, with ARGs: an approve's k=v), then
+# print the ctl lines that say so and redraw the inbox, the sidebar and
+# its summary. Kinds and their resources are the inbox's
+# (ApprovalRequest): credential secret-requests, trust trust-requests,
+# refresh secret-refresh-requests, adoption adoption-requests, apiAccess
+# api-access-requests. Fails, saying why, if the server refuses.
+verb=$1
+s=$2
+pid=$3
+kind=$4
+id=$5
+shift 5
+p=/mnt/discobox/servers/$s/projects/$pid
+switch($kind) {
+case credential
+	c=secret-requests
+case trust
+	c=trust-requests
+case refresh
+	c=secret-refresh-requests
+case adoption
+	c=adoption-requests
+case apiAccess
+	c=api-access-requests
+case *
+	bin/say error 'Unknown kind of request: '^$kind
+	exit unknown
+}
+# A refresh request has no GET of its own: its entry is the listing's.
+if(! test -d $p/$c/$id)
+	ls $p/$c >/dev/null >[2=1]
+err=`''{bin/dbxctl $p/$c/$id/ctl $verb $*}
+if(! ~ $err '') {
+	bin/say error 'Could not '^$verb^': '^$err
+	exit refused
+}
+subj=`''{awk -F'	' -v 's='^$s -v 'id='^$id '$1 == s && $5 == id { printf "%s", $8; exit }' .appdir/requests.tsv}
+subj=`''{echo -n $subj | sed 's/ · .*//'}
+if(~ $subj '')
+	subj=$id
+switch($verb) {
+case dismiss
+	bin/say success 'Dismissed the refresh of '^$subj
+case deny
+	bin/say success 'Denied '^$subj
+case *
+	bin/say success 'Approved '^$subj
+}
+# The inbox again, now: then everything drawn from it.
+echo refresh >$p/approval-requests/ctl >[2]/dev/null
+bin/requests
+bin/sidebar
+bin/summary

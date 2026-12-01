@@ -1,0 +1,7 @@
+#!/bin/rc
+# The sidebar header's key button: what waits on you (bin/requests), in
+# the requests sheet (over/requests), drawn fresh before it opens.
+bin/requests >.appdir/requests.out
+cat .appdir/requests.out >$win/ctl
+echo open >$win/over/requests/ctl
+bin/webpane hide

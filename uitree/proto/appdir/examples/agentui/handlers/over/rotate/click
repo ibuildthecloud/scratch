@@ -1,0 +1,56 @@
+#!/bin/rc
+# The value dialog's buttons (over/rotate; bin/rotate opened it and wrote
+# .appdir/rotate.req: MODE SERVER PROJECT SECRET [REQUEST]). The value is
+# read from the secret input now, sent, and cleared: it is in $secretval
+# (so bin/say keeps it out of a notification) and the ctl line alone.
+r=`{cat .appdir/rotate.req}
+p=/mnt/discobox/servers/$r(2)^/projects/$r(3)
+fn clear { echo 'set over/rotate/f/value/in value=''''' }
+switch($2) {
+case rot:cancel
+	clear
+	echo close >$win/over/rotate/ctl
+	bin/webpane show rotate
+case rot:dismiss
+	clear
+	bin/decide dismiss $r(2) $r(3) refresh $r(5) >.appdir/decide.out
+	st=$status
+	cat .appdir/decide.out
+	if(~ $st '') {
+		echo close >$win/over/rotate/ctl
+		bin/webpane show rotate
+	}
+case rot:save
+	secretval=`''{awk '{ printf "%s", $0; exit }' $win/over/rotate/f/value/in/value}
+	clear
+	if(~ $secretval '') {
+		bin/say warning 'Paste the new value first'
+		exit
+	}
+	v=`''{awk 'BEGIN { s = ENVIRON["secretval"]; gsub(/''/, "''''", s); printf "%s", s }'}
+	name=`''{awk '{ printf "%s", $0; exit }' $p/secrets/$r(4)^/name}
+	if(~ $r(1) refresh)
+		err=`''{bin/dbxctl $p/secrets/$r(4)^/ctl refresh '''value='^$v^'''' via'='entered requestId'='$r(5)}
+	if not
+		err=`''{bin/dbxctl $p/secrets/$r(4)^/ctl patch '''value.token='^$v^''''}
+	v=()
+	if(! ~ $err '') {
+		bin/say error 'Could not write the value of '^$name^': '^$err
+		secretval=()
+		exit
+	}
+	secretval=()
+	echo close >$win/over/rotate/ctl
+	bin/webpane show rotate
+	if(~ $r(1) refresh) {
+		bin/say success 'Refreshed '^$name
+		echo refresh >$p/approval-requests/ctl >[2]/dev/null
+		bin/requests
+		bin/sidebar
+		bin/summary
+	}
+	if not
+		bin/say success 'Replaced the value of '^$name
+	if(test -f $win/over/secrets/open && ~ `{cat $win/over/secrets/open} on)
+		bin/secrets $r(2)
+}

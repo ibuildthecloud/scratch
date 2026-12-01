@@ -1,0 +1,5 @@
+#!/bin/rc
+# The terminal's grid changed (the pane was resized): tell the program, over
+# the bridge's attach (bin/term). With no bridge there's nothing to tell.
+if(test -s .appdir/term.exec && test -s .appdir/term.pid && test -d /proc/`{cat .appdir/term.pid})
+	echo resize $ev_cols $ev_rows >`{cat .appdir/term.exec}^/ctl

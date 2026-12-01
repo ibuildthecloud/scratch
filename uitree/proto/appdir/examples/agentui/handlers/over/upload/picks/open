@@ -1,0 +1,20 @@
+#!/bin/rc
+# Upload the picked rows of the upload dialog (or the row double-clicked)
+# from Downloads into the folder it was opened for.
+if(~ $1 open)
+	ids=$ev_id
+if not
+	ids=`{cat $win/over/upload/picks/value}
+if(~ $#ids 0) {
+	echo 'notify ''Pick files to upload'' type=info'
+	exit
+}
+dir=`''{cat .appdir/upload.dir}
+srcs=()
+for(i in $ids) {
+	n=`''{awk -v 'i='^$i 'NR == i { printf "%s", $0; exit }' .appdir/upload.names}
+	if(! ~ $n '')
+		srcs=($srcs /mnt/downloads/$n)
+}
+echo close >$win/over/upload/ctl
+bin/putfiles $win/main/split/files/list $dir $srcs >/dev/null >>[2].appdir.log </dev/null &

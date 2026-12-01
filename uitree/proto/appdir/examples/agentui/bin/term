@@ -1,0 +1,127 @@
+#!/bin/rc
+# term [start|ensure|size]: the left pane's terminal is the selected
+# sandbox's primary agent terminal, live, and typing in it types into the
+# program. The bridge opens dbx9p's execs/EID/attach once, read-write (one
+# attach): a `cat` copies what it reads (the attach's screen dump, then
+# live output) into the terminal node's `out`, and another copies the
+# node's `keys` (what's typed, already encoded for the program) into it,
+# which dbx9p sends as input. The terminal follows the pane's size, and the
+# program is told it: the size goes to the exec's ctl (`resize COLS ROWS`,
+# sent over the open attach) once the bridge is up and on every resize of
+# the node (handlers/main/split/left/term/resize).
+#
+# The bridge is its own note group, so stopping it stops both copies; when
+# the attach ends it stops itself, so no `cat` is left reading `keys` to
+# take a later bridge's keystrokes.
+#
+#	start	stop the old bridge, reset the terminal, start a new bridge
+#		and send the size (a sandbox was picked)
+#	ensure	start unless a bridge is running (watch, when the exec or
+#		the sandbox changes)
+#	size	nothing: another client resized the program, and the last
+#		resize wins, so this one doesn't fight it
+#
+# Run by the sidebar's click handler and by watch. The exec in use is in
+# .appdir/term.exec, for the resize handler.
+d=/mnt/discobox
+t=main/split/left/term
+pidf=.appdir/term.pid
+exf=.appdir/term.exec
+fn alive {
+	test -s $pidf && test -d /proc/`{cat $pidf}
+}
+# stop: end the bridge, its whole note group. A bridge started before
+# bridges had their own group (no .appdir/term.grp) shares the runner's,
+# so it gets a note to itself only.
+fn stop {
+	if(alive) {
+		if(test -e .appdir/term.grp)
+			echo kill >/proc/`{cat $pidf}^/notepg
+		if not
+			echo kill >/proc/`{cat $pidf}^/note
+	}
+	rm -f $pidf $exf .appdir/term.grp
+}
+# say TEXT: an empty terminal with TEXT (no quotes) in it, following the
+# pane's size.
+fn say {
+	echo reset >$win/$t/ctl
+	echo 'set '^$t^' gridcols=0 gridrows=0' >$win/ctl
+	echo 'write '''^$"*^'''' >$win/$t/ctl
+}
+# tell: send the node's size to the program, once the bridge's attach is
+# open (dbx9p refuses a resize with none).
+fn tell {
+	for(i in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20) {
+		c=`{cat $win/$t/cols}
+		r=`{cat $win/$t/rows}
+		if(echo resize $c $r >$e/ctl >[2]/dev/null)
+			exit
+		sleep 0.25
+	}
+}
+
+# The selected sandbox and its primary terminal exec.
+sb=()
+e=()
+if(test -s selected) {
+	x=`{cat selected}
+	for(p in $d/servers/$x(1)^/projects/*) {
+		if(test -d $p/sandboxes/$x(2))
+			sb=$p/sandboxes/$x(2)
+	}
+}
+if(! ~ $#sb 0) {
+	for(c in $sb/execs/*) {
+		if(test -d $c && ~ `{cat $c/primary} true)
+			e=$c
+	}
+}
+
+mode=$1
+if(~ $#mode 0)
+	mode=start
+switch($mode) {
+case size
+	exit
+case ensure
+	if(alive)
+		exit
+}
+
+# start
+stop
+if(~ $#sb 0) {
+	say 'No sandbox'
+	exit
+}
+st=`{cat $sb/live/displayState}
+if(! ~ $st running) {
+	say 'The sandbox is '^$"st^'.'
+	exit
+}
+if(~ $#e 0) {
+	say 'No agent terminal yet.'
+	exit
+}
+es=`{cat $e/status}
+if(! ~ $es running) {
+	say 'The agent terminal is '^$"es^'.'
+	exit
+}
+echo reset >$win/$t/ctl
+echo 'set '^$t^' gridcols=0 gridrows=0' >$win/ctl
+{
+	rfork s
+	# This block's own pid (rc's $pid is still the parent's here).
+	me=`{cat /dev/ppid}
+	# The attach on fd 0 for the output copy and fd 3 for the keys copy:
+	# rc gives a background command /dev/null as fd 0.
+	{ cat $win/$t/keys >[1=3] & cat } <>$e/attach >[3=0] >$win/$t/out
+	# The attach ended: stop the keys copy too, with this group.
+	echo kill >/proc/$me/notepg
+} &
+echo $apid >$pidf
+touch .appdir/term.grp
+echo $e >$exf
+tell &

@@ -1,0 +1,3 @@
+#!/bin/rc
+# The title bar's desktop button: the sandbox's desktop in the web pane.
+exec bin/open desktop

@@ -1,9 +1,29 @@
 #!/bin/rc
-# Clicks in the sidebar bubble here. Sessions are nav/PROJECT/SESSION;
-# the footer (nav/footer/...) is not a session.
+# Clicks in the sidebar bubble here. Sandboxes are nav/GROUP/…/ID (a
+# group is a server, a state or all of them, as the view says); their
+# server comes from bin/sidebar's map. The header and footer are not.
 switch($3) {
-case nav/footer/*
+case nav/footer/* nav/header/*
 	;
 case nav/*/*
-	exec bin/show `{basename $3}
+	id=`{basename $3}
+	x=`{awk -v 'id='^$id '$1 == id { print $2, $1; exit }' .appdir/sidebar.map}
+	if(~ $#x 0)
+		exit
+	old=()
+	if(test -s selected)
+		old=`{cat selected}
+	echo $x >selected
+	# Move the active mark.
+	bin/sidebar
+	# Its ports forwarded here (and the last one's no longer), before the
+	# title bar is drawn, so its desktop button can show (bin/ports).
+	bin/ports forward
+	bin/sandbox nav
+	# Its agent terminal in the left pane, live (bin/term).
+	if(! ~ $#old 0 && ~ $"old $"x) {
+		bin/term ensure
+	}
+	if not
+		bin/term start
 }
