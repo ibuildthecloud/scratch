@@ -1,0 +1,178 @@
+# x-9p for discobox's OpenAPI documents, keyed by operationId.
+#
+# These are what the REST conventions in SPEC9P.md cannot decide alone. They
+# live here, in dbx9p, until discobox's server.yaml carries them as x-9p on
+# each operation; an x-9p in the document wins over an entry here.
+# `go run ./cmd/spec9p` fails on an entry that names no operation.
+#
+# Operations the server forwards into a sandbox (x-sandbox-agent) say what
+# they do to a stopped sandbox only in the server's route table
+# (server/internal/server/sandbox_agent_terminals_proxy.go): "read" and
+# "action" uses start it, "inspect" and "observe" never do. A GET that
+# starts one carries effect: [wakes] here, so the tree refuses to open it
+# unless the sandbox is running. (Upstream, x-sandbox-use on each operation
+# would let a convention decide this instead.)
+operations:
+
+  # --- server.yaml: project state
+
+  stream-sandbox-events:
+    name: sandbox-events
+    stream: sse
+    live:
+      collection: sandboxes
+      data: SandboxEventData
+      key: sandboxId
+      kinds: {sandbox.created: new, sandbox.updated: update, sandbox.deleted: delete, reset: reset}
+      cursor: lastEventId
+      complete: an event with only an id ends the replay of current state
+      fields: whole
+      into: live
+    note: the event data (SandboxEventData) is not the listing's Sandbox; it fills sandboxes/SID/live/
+
+  list-sandboxes:
+    poll: 2m
+    effect: [slow]
+    note: about 5 MB for 160 sandboxes (each embeds its harness config); sandbox-events keeps membership and state current between polls
+
+  get-sandbox:
+    guard: live/displayState=running
+    # ports/: what the agent reports listening, forwarded by ctl forward
+    # over agent/tcp/attach, the tunnel discobox proxy uses (not in server.yaml)
+    ports: runtime.agentStatus.ports
+    note: the guard of every effect wakes operation under the sandbox; a refused open says to start it (ctl start)
+
+  list-approval-requests:
+    key: "{kind}-{(kind).id}"
+    # The inbox: what waits on a person. Unfiltered it is every request the
+    # project ever had (1,300 on a busy one), which a client watching for
+    # new ones would poll whole; each kind's history is its own collection
+    # (secret-requests/, trust-requests/, …).
+    query: {status: pending}
+    poll: 15s
+    note: each element is one of five kinds, its object under the kind's name; the entry is e.g. trust-REQUESTID. Pending only, polled every 15s while watched
+
+  list-secret-rejections:
+    key: "{secretId}-{sandboxId}-{host}"
+    note: live state with no id of its own; one rejection per secret, discobox and host is an assumption to confirm
+
+  update-sandbox-meta:
+    verbs: {tag: setTags, untag: removeTags}
+    note: "meta/ctl tag k=v… sends setTags {k: v}; untag k… sends removeTags [k]"
+
+  update-secret:
+    merge: true
+    note: UpdateSecret applies only the fields present (server/internal/resources/secrets/service.go)
+
+  pull-sandbox-source:
+    from: "hand-written: config.source.slug and each config.sourceCodeReferences[*].slug of the sandbox"
+    note: sources/ lists the slugs the sandbox's config names, so sources/SLUG/ctl pull can be found
+
+  # --- server.yaml: forwarded to the sandbox agent
+
+  attach-sandbox-exec:
+    stream: execstream
+    effect: [wakes, relaunches]
+    guard: status=running
+    note: an open is one attach; reads are output (a screen dump first with replay=true), writes are input frames on the same attach
+
+  attach-sandbox-exec-once:
+    name: run
+    rpc: true
+    effect: [wakes]
+    note: the bytes written are stdin; the first read sends them and returns everything the exec printed
+
+  send-sandbox-exec-input:
+    write: "input[].text"
+    note: each write types its bytes; named keys go through ctl input {json}
+
+  wait-sandbox-exec:
+    rpc: true
+    note: write the wait's arguments, then a read blocks until it is answered
+
+  list-sandbox-exec-events:
+    name: lifecycle
+    effect: [wakes]
+
+  list-sandbox-exec-logs:
+    log: data
+    effect: [wakes]
+
+  list-sandbox-service-logs:
+    log: data
+    effect: [wakes]
+
+  get-sandbox-exec-resources:
+    effect: [wakes]
+
+  list-sandbox-exec-resource-history:
+    effect: [wakes]
+
+  stream-sandbox-exec-resources:
+    stream: sse
+    effect: [wakes]
+
+  # agent/files/*: the sandbox's own files, as sandboxes/SID/files/. The
+  # API's relative root is the sandbox user's home (path is "absolute, or
+  # relative to the default user's home"), so the mirror is that home: a
+  # walk name is a relative path. rm (Tremove) is allowed here, and only here.
+  list-sandbox-files:
+    tree: {root: files, role: list, param: path}
+    effect: [wakes]
+  stat-sandbox-file:
+    tree: {root: files, role: stat, param: path}
+    effect: [wakes]
+  read-sandbox-file:
+    tree: {root: files, role: read, param: path}
+    effect: [wakes]
+  write-sandbox-file:
+    tree: {root: files, role: write, param: path}
+  make-sandbox-directory:
+    tree: {root: files, role: mkdir, param: path}
+  remove-sandbox-file:
+    tree: {root: files, role: remove, param: path}
+  move-sandbox-file:
+    tree: {root: files, role: move, param: from}
+  copy-sandbox-file:
+    tree: {root: files, role: copy, param: from}
+  set-sandbox-file-metadata:
+    tree: {root: files, role: wstat, param: path}
+  export-sandbox-files:
+    tree: {root: files, role: tar-out, param: path}
+    effect: [wakes]
+  import-sandbox-files:
+    tree: {root: files, role: tar-in, param: path}
+
+  # --- sandbox-agent-only.yaml (also in sandbox.yaml): the sandbox agent
+  # serves these to its pool alone. The server has no route to them, so
+  # nothing behind api serve reaches them; each says where what it holds
+  # can be read instead.
+
+  capture-sandbox-harness-config:
+    exclude: agent-only (pool/control plane to agent); the person's side is harness-config-changes/ctl save|discard|reconsider
+  acknowledge-sandbox-harness-config:
+    exclude: agent-only; the control plane acknowledges a committed capture itself
+  reconsider-sandbox-harness-config:
+    exclude: agent-only; the person's side is harness-config-changes/ctl reconsider
+  get-sandbox-agent-status:
+    exclude: agent-only; the server's copy is sandboxes/SID/runtime/agentStatus (json)
+  wait-sandbox-agent-status:
+    exclude: agent-only long poll for the pool; nothing for a person to wait on that sandbox-events does not carry
+  get-sandbox-agent-inventory:
+    exclude: agent-only (pool-only token scope); the server answers execs/, services/ and tools/ from it while the sandbox is stopped
+  get-sandbox-runtime-config:
+    exclude: agent-only (pool-only token scope); it holds the sandbox's TLS key and proxy credentials
+  put-sandbox-runtime-config:
+    exclude: agent-only (pool-only token scope); the pool's whole view of the sandbox, delivered by the pool
+  confirm-sandbox-autostop:
+    exclude: agent-only; the pool's power lock handshake
+  resume-sandbox-autostop:
+    exclude: agent-only; the pool tells the sandbox it thawed it
+  clear-sandbox-cache:
+    exclude: agent-only; a person clears caches with pools/PID/ctl clear-cache
+  get-sandbox-source-states:
+    exclude: agent-only; source convergence reaches the person through the sandbox's state
+  get-sandbox-source-project-layer:
+    exclude: agent-only; the pool reads it to settle the sandbox's spec
+  update-sandbox-agent-meta:
+    exclude: agent-only; the person's side is the server's update-sandbox-meta (sandboxes/SID/meta/)
