@@ -109,7 +109,7 @@ impl Surface {
                     s2.title(&t);
                 }
             }
-            s2.loaded();
+            s2.loaded(None);
         });
         frame.set_onload(Some(on_load.as_ref().unchecked_ref()));
 

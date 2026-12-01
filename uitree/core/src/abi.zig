@@ -1301,7 +1301,9 @@ pub const UIT_DRAG_END: u32 = 3;
 /// read-only file handle (`$ui/file/ID`) and an item of type `file`, and
 /// any other `TYPE=BYTES` (`text=`, `uri=`, `html=`) one representation.
 /// Host paths never reach the client. With `drag` N it is START's drag.
-/// The core sends the `drop` request (`drag=N types=... pt=X,Y`) and
+/// Either way an `item=ID` attr is not offer data: it names the part of
+/// the target under the pointer (a `tree`'s row) and goes on the request.
+/// The core sends the `drop` request (`drag=N types=... pt=X,Y [item=ID]`) and
 /// returns its seq in `*drag` (0 when the default applied at once); the
 /// answer, `accept` or `refuse` (the default), comes back as
 /// UIT_CMD_ANSWER. A refused drop releases the handles it made.
@@ -1331,6 +1333,7 @@ pub export fn uit_drag(c: *Core, msg: ?*const UitDragMsg, drag: ?*u64) c_int {
             var n = m.drag;
             if (n == 0) {
                 for (as) |x| {
+                    if (std.mem.eql(u8, x.key, "item")) continue;
                     if (std.mem.eql(u8, x.key, "file")) {
                         // A path the host can't read is left out of the offer.
                         const id = t.files.addHost(x.value) catch |e| switch (e) {
@@ -1345,12 +1348,20 @@ pub export fn uit_drag(c: *Core, msg: ?*const UitDragMsg, drag: ?*u64) c_int {
                 // Nothing the client could read: no drop.
                 if (n == 0) return UIT_EINVAL;
             }
-            const all = [_]proto.ctl.Attr{
+            var all = [_]proto.ctl.Attr{
                 .{ .key = "drag", .value = std.fmt.allocPrint(a, "{d}", .{n}) catch return UIT_ENOMEM },
                 .{ .key = "types", .value = t.dragTypes(a, n) catch return UIT_ENOMEM },
                 .{ .key = "pt", .value = std.fmt.allocPrint(a, "{d},{d}", .{ @as(i64, @intFromFloat(@round(m.x))), @as(i64, @intFromFloat(@round(m.y))) }) catch return UIT_ENOMEM },
+                undefined,
             };
-            const seq = t.request(.{ .name = "drop", .node = m.node, .attrs = &all }, "refuse") catch |e| return c.fail(e);
+            // `item=`: the part of the target under the pointer (a tree's
+            // row), passed through for the client.
+            var na: usize = 3;
+            for (as) |x| if (std.mem.eql(u8, x.key, "item")) {
+                all[3] = .{ .key = "item", .value = x.value };
+                na = 4;
+            };
+            const seq = t.request(.{ .name = "drop", .node = m.node, .attrs = all[0..na] }, "refuse") catch |e| return c.fail(e);
             if (drag) |d| d.* = seq;
         },
         UIT_DRAG_END => {
@@ -1715,6 +1726,68 @@ test "terminal calls: cells, input and changes (ABI 9)" {
     try tt.expectEqual(UIT_EINVAL, uit_term_cursor(core, sh, &cur));
 }
 
+test "terminal fixed grid: gridcols and gridrows over the renderer's fit" {
+    const tt = std.testing;
+    const core = try testCore();
+    defer uit_destroy(core);
+    try write(core, "win/main/ctl", "new terminal sh");
+    const root = uit_window_root(core, UitStr.lit("main"));
+    var kids: ?[*]const UitNode = null;
+    _ = uit_children(core, root, &kids);
+    const sh = kids.?[0];
+    const t = core.tree.terms.get(sh).?;
+    defer t.unref();
+    var arena: std.heap.ArenaAllocator = .init(tt.allocator);
+    defer arena.deinit();
+    const a = arena.allocator();
+    var ch: UitChanges = .{};
+    var cur: UitTermCursor = .{};
+
+    // The renderer fits 100x30.
+    try tt.expectEqual(UIT_OK, uit_term_resize(core, sh, 100, 30, 8, 16));
+    try tt.expectEqual(UIT_OK, uit_pump(core, &ch));
+    try tt.expectEqualStrings("100\n", (try t.readFile(a, "cols")).?);
+
+    // The app fixes the grid: the engine takes it, with a resize event.
+    try write(core, "win/main/ctl", "set sh gridcols=80 gridrows=24");
+    try tt.expectEqual(UIT_OK, uit_pump(core, &ch));
+    try tt.expectEqual(UIT_OK, uit_term_cursor(core, sh, &cur));
+    try tt.expectEqual(@as(u32, 80), cur.cols);
+    try tt.expectEqual(@as(u32, 24), cur.rows);
+    try tt.expectEqualStrings("80\n", (try t.readFile(a, "cols")).?);
+    try tt.expectEqualStrings("24\n", (try t.readFile(a, "rows")).?);
+
+    // The renderer's fit no longer moves it.
+    try tt.expectEqual(UIT_OK, uit_term_resize(core, sh, 120, 40, 8, 16));
+    try tt.expectEqual(UIT_OK, uit_term_cursor(core, sh, &cur));
+    try tt.expectEqual(@as(u32, 80), cur.cols);
+    try tt.expectEqual(@as(u32, 24), cur.rows);
+
+    // One dimension fixed: the other follows the fit.
+    try write(core, "win/main/ctl", "set sh gridrows=0");
+    try tt.expectEqual(UIT_OK, uit_term_cursor(core, sh, &cur));
+    try tt.expectEqual(@as(u32, 80), cur.cols);
+    try tt.expectEqual(@as(u32, 40), cur.rows);
+
+    // Cleared: back to the renderer's last fit.
+    try write(core, "win/main/ctl", "set sh gridcols=0");
+    try tt.expectEqual(UIT_OK, uit_term_cursor(core, sh, &cur));
+    try tt.expectEqual(@as(u32, 120), cur.cols);
+
+    // Out of range is refused like any number prop.
+    var ack: treem.Ack = .{};
+    try core.queue.push(.{ .write = .{ .session = 1, .path = "win/main/ctl", .data = "set sh gridcols=5000" } }, &ack);
+    try tt.expectEqual(UIT_OK, uit_pump(core, &ch));
+    try tt.expect(ack.done and !ack.ok);
+
+    // A terminal made with a fixed grid starts at it.
+    try write(core, "win/main/ctl", "new terminal t2 gridcols=132 gridrows=50");
+    _ = uit_children(core, root, &kids);
+    try tt.expectEqual(UIT_OK, uit_term_cursor(core, kids.?[1], &cur));
+    try tt.expectEqual(@as(u32, 132), cur.cols);
+    try tt.expectEqual(@as(u32, 50), cur.rows);
+}
+
 test "terminal input (T7): mouse modes, paste, copy, OSC 52, focus reports" {
     const tt = std.testing;
     const core = try testCore();
@@ -1984,6 +2057,30 @@ test "requests: a tab close answered by the client" {
     const line = try std.fmt.bufPrint(&buf, "close seq={d}", .{seq});
     try write(core, "win/main/tabs/a/ctl", line);
     try std.testing.expect(core.tree.current().child(tabs, "a") == null);
+}
+
+test "a drop's item= names the row under the pointer and isn't offered" {
+    const core = try testCore();
+    defer uit_destroy(core);
+    try write(core, "win/main/ctl", "new tree files");
+    try write(core, "win/main/files/drop", "text");
+    const s = try core.tree.bus.subscribe(.app);
+    defer s.close();
+    var buf: [512]u8 = undefined;
+    _ = s.tryRead(&buf); // resync
+    const files = core.tree.current().child(uit_window_root(core, UitStr.lit("main")), "files").?;
+    const attrs = [_]UitAttr{
+        .{ .name = UitStr.lit("text"), .value = UitStr.lit("hello") },
+        .{ .name = UitStr.lit("item"), .value = UitStr.lit("/src/docs") },
+    };
+    const m: UitDragMsg = .{ .kind = UIT_DRAG_DROP, .drag = 0, .node = files, .x = 4, .y = 30, .attrs = &attrs, .n_attrs = attrs.len };
+    var seq: u64 = 0;
+    try std.testing.expectEqual(UIT_OK, uit_drag(core, &m, &seq));
+    const n = s.tryRead(&buf).?;
+    const line = buf[0..n];
+    try std.testing.expect(std.mem.startsWith(u8, line, "drop - files "));
+    try std.testing.expect(std.mem.indexOf(u8, line, " types=text ") != null);
+    try std.testing.expect(std.mem.indexOf(u8, line, " item=/src/docs") != null);
 }
 
 test "extern layouts match the header's (64-bit)" {

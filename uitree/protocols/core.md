@@ -92,6 +92,7 @@ Every node has these files. Its type adds more ([components.md](components.md)).
 | `bounds` | `x y w h` from the last layout, in window space (§ Coordinates) | — |
 | `on` | the element events this node sends | sets them |
 | `tooltip` | the node's tooltip text; empty for none | sets it; empty removes it (§ Overlays) |
+| `window-drag` | `on` if the node is a handle that moves its window; empty for off | `on`, `off` or empty ([components.md § Window chrome](components.md#window-chrome)) |
 
 Text-valued properties (`text`, `value`, `label`, `placeholder`, `title`)
 are files of their own. A write is the whole value, raw bytes, with no

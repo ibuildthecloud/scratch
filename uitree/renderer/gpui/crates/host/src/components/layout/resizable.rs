@@ -2,7 +2,10 @@
 //!
 //! A finished drag mirrors every panel's `size` (via=user) and sends one
 //! `resize sizes='a b ...'` on the group. A client write to a panel's `size`
-//! resizes it in place, with no event.
+//! resizes it in place, with no event. When the panels drawn change (one
+//! added, removed or left out of `order`), the group lays out afresh from
+//! the panels' `size`s, as it does when it's made: GPUI Kit's state would
+//! otherwise give a returning panel whatever width is left over.
 
 use std::cell::Cell;
 use std::rc::Rc;
@@ -24,6 +27,8 @@ pub struct ResizableNode {
     state: Entity<ResizableState>,
     /// Resizes the client asked for whose `Resized` hasn't arrived yet.
     quiet: Rc<Cell<u32>>,
+    /// The panels drawn last frame, by name, in order.
+    drawn: Vec<String>,
 }
 
 fn panels(node: &NodeView) -> Vec<NodeView> {
@@ -53,6 +58,7 @@ impl Component for ResizableComponent {
             cx.new(|_| ResizableNode {
                 state,
                 quiet: Rc::new(Cell::new(0)),
+                drawn: Vec::new(),
             })
             .into_any(),
         )
@@ -73,10 +79,17 @@ impl Component for ResizableComponent {
         let Some(e) = rcx.state::<ResizableNode>(node) else {
             return rcx.element(node).into_any_element();
         };
-        let (state, quiet) = {
-            let me = e.read(rcx.cx_ref());
+        let kids = panels(node);
+        let now: Vec<String> = kids.iter().map(|p| p.name().to_string()).collect();
+        let (state, quiet) = e.update(rcx.cx(), |me, cx| {
+            if me.drawn != now {
+                if !me.drawn.is_empty() {
+                    me.state = cx.new(|_| ResizableState::default());
+                }
+                me.drawn = now;
+            }
             (me.state.clone(), me.quiet.clone())
-        };
+        });
         let vertical = node.text("dir").as_deref().map(str::trim) == Some("col");
         let id = gpui::ElementId::Name(format!("{}#group", node.path()).into());
         let mut group = if vertical {
@@ -85,7 +98,6 @@ impl Component for ResizableComponent {
             h_resizable(id)
         }
         .with_state(&state);
-        let kids = panels(node);
         for p in &kids {
             let mut rp = resizable_panel();
             if let Some(s) = number(p, "size").filter(|s| *s > 0.) {

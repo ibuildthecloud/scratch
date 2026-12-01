@@ -316,3 +316,34 @@ fn app_bindings_win_over_typed_text(cx: &mut TestAppContext) {
     assert!(evs.iter().any(|l| l.starts_with("action greet")), "{evs:?}");
     assert_eq!(h.events(&mut keys).first().map(String::as_str), Some("c"));
 }
+
+#[gpui::test]
+fn a_fixed_grid_holds_whatever_the_box(cx: &mut TestAppContext) {
+    let mut h = window(cx);
+    h.ctl(R, "new terminal sh gridcols=20 gridrows=5");
+    let t = format!("{R}/sh");
+    h.settle();
+    let ent = state(&h, &t);
+    // The renderer fitted the 640x480 box, but the grid is the app's.
+    let (fitted, _) = h.cx.update(|cx| (ent.read(cx).sent_size, ()));
+    assert!(fitted.expect("a size was sent").0 > 20);
+    h.write(&format!("{t}/out"), "0123456789012345678901234");
+    h.settle();
+    assert_eq!(h.cx.update(|cx| ent.read(cx).grid.size()), (20, 5));
+    assert_eq!(h.read(&format!("{t}/cols")).unwrap().trim(), "20");
+    assert_eq!(h.read(&format!("{t}/rows")).unwrap().trim(), "5");
+    // It wraps at 20 columns, not at the box.
+    assert_eq!(line_text(&h, &ent, 0), "01234567890123456789");
+    assert_eq!(line_text(&h, &ent, 1), "01234");
+
+    // A grid wider than the box is still the app's; the painter clips it.
+    h.ctl(R, "set sh gridcols=300 gridrows=100");
+    h.settle();
+    assert_eq!(h.cx.update(|cx| ent.read(cx).grid.size()), (300, 100));
+
+    // Cleared, it follows the box again.
+    h.ctl(R, "set sh gridcols=0 gridrows=0");
+    h.settle();
+    let (cols, rows, _, _) = h.cx.update(|cx| ent.read(cx).sent_size).unwrap();
+    assert_eq!(h.cx.update(|cx| ent.read(cx).grid.size()), (cols, rows));
+}

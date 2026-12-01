@@ -98,11 +98,16 @@ include a file of the same name holding an example.
 | `items` | `id label [icon=name] [disabled]` | `select`, `list`, `combobox`, `radio-group` |
 | `columns` | `id label width [sort] [fixed] [align=left\|center\|right]` | `table` |
 | `rows` | one field per column, in `columns` order | `table` |
-| `tree-items` | `id parent label [icon=name]`, parent `-` for a root | `tree` |
+| `tree-items` | `id parent label [icon=name] [disabled]`, parent `-` for a root | `tree` |
 | `desc-items` | `label value` | `description-list` |
 | `menu` | core.md's item grammar | menus, `context-menu`, `dropdown-button` |
 | `ops` | `kind id geometry attrs` | `canvas` |
 | `icon-items` | `id label=text icon=name pos=x,y [selected]` | `icon-view` |
+
+A `tree` with a `drop` file takes drops into its folders: the `drop`
+request carries `item=` the folder the pointer is in (the folder row, or
+a file row's parent), which the tree highlights during the drag
+([transfer.md](transfer.md#receiving)).
 
 ### What descriptors are for
 
@@ -220,6 +225,8 @@ prop    screen      text    file readonly
 prop    selection   text    file readonly
 prop    cols        number  readonly
 prop    rows        number  readonly
+prop    gridcols    number  default=0  min=0  max=1000
+prop    gridrows    number  default=0  min=0  max=1000
 prop    title       text    readonly
 prop    cwd         text    readonly
 prop    scrollback  number  default=10000  min=0
@@ -278,6 +285,19 @@ The rest is the same in both modes:
   text the user selected, empty for none.
 - `cols` and `rows` are the grid that fits the node's layout box with the
   renderer's font. They change with the window, with a `resize` event.
+- `gridcols` and `gridrows` fix the grid instead, for output laid out
+  for a terminal somewhere else: a stream from another machine's
+  terminal is drawn at that terminal's size or not at all. A dimension
+  that is 0 (the default) follows the layout; one that is set holds
+  whatever the box. `cols` and `rows` then read the fixed grid, and a
+  change sends `resize` as a fit does (in pty mode, the program is told
+  too). The renderer draws the fixed grid from the box's top left,
+  clipped to the box, and marks its edge where it ends inside it.
+
+  ```rc
+  echo 'set term gridcols=120 gridrows=40' >$ui/win/main/ctl
+  cat remote-tty >$ui/win/main/term/out
+  ```
 - `title` and `cwd` are what the program last set with OSC 0 or 2 and
   OSC 7. A new `title` sends the `title` event.
 - `write TEXT` draws TEXT as if the program had written it to `out`.
@@ -297,6 +317,8 @@ The rest is the same in both modes:
   press words, a triple press lines. The wheel is reported under a mouse
   mode, sent as arrow keys in the alternate screen when the program asked
   for alternate scroll, and otherwise scrolls back into history.
+- The mouse pointer over a terminal is the normal arrow, as in other
+  terminals; a `cursor-…` style word on the node picks another.
 - Copy and paste are the user's: with text selected, the copy keystroke
   (`cmd-c` where the command key is super, `ctrl-shift-c` everywhere)
   puts the selection on the clipboard instead of reaching the program,
@@ -329,12 +351,18 @@ verb    forward                         class=activate
 verb    eval     n=N script=TEXT        class=author
 file    message  format=bytes
 file    result   format=bytes
-event   load      kind=state   attrs=ok
+event   load      kind=state   attrs=ok,url
 event   title     kind=state
 event   navigate  kind=action  attrs=allowed
 event   message   kind=action  attrs=n
 event   result    kind=action  attrs=n,ok
 ```
+
+**Where the page is.** `load` says the page finished loading, with
+`url=` the top frame's address where the engine reports it (the native
+view does; the browser's iframe doesn't). `navigate` fires for every
+navigation, a frame inside the page's included, so an address bar
+follows `load`, not `navigate`.
 
 **Talking to the page.** `eval` on the node's `ctl` runs script in the
 page, usually as a here-value:
@@ -389,6 +417,38 @@ its default, except that it has no `over/` node and no `open` file. A
 host draws both kinds with one code path, so they look and time the
 same. A node with a `tooltip` file and a `tooltip` overlay anchored to it
 shows the overlay.
+
+### Window chrome
+
+A window with `titlebar=custom` or `none` ([core.md § Windows](core.md#windows))
+has no system title bar, so the app draws its own. Two pieces make that
+bar behave like the system's without changing how it looks:
+
+- **`window-drag=on`**, a node file every node has: pressing on the node
+  and moving moves the window, and a double-click maximizes or restores
+  it (macOS: the user's title bar double-click action). A press a child
+  takes, such as a button's, doesn't move the window. On Windows the
+  node is also the native caption, so snapping and the window menu work.
+- **`window-controls`**, a host extra with no props or children: the
+  minimize, maximize (restore while maximized) and close buttons. Close
+  sends the same `close` request as the system's button
+  (`via=titlebar`). Per platform: on macOS it draws nothing, because
+  with `titlebar=custom` the system draws its traffic lights at the
+  window's top left; on Windows it draws the three caption buttons as
+  native control areas, so Windows hit-tests them; on Linux it draws the
+  buttons the desktop's layout puts on the right (else the left), in its
+  order. With `titlebar=system` it draws nothing anywhere.
+
+```text
+type    window-controls  tier=component  since=1.0
+child   none
+```
+
+```text
+div bar  window-drag=on  : h-flex items-center gap=10 h=38 pl=16
+  text title  text=Document.md  : flex-1
+  window-controls wc
+```
 
 ## Degrading
 

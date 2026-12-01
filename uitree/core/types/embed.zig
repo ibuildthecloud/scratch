@@ -89,6 +89,7 @@ pub const specs = [_]Spec{
     .{ .name = "tree", .text = @embedFile("tree/spec") },
     .{ .name = "virtual-list", .text = @embedFile("virtual-list/spec") },
     .{ .name = "web", .text = @embedFile("web/spec") },
+    .{ .name = "window-controls", .text = @embedFile("window-controls/spec") },
 };
 
 pub const style_words = @embedFile("style-words");

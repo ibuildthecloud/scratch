@@ -3,7 +3,7 @@
 //! The conformance suite runs against this binary
 //! (tests/conformance/README.md § The host).
 //!
-//!     uitree-headless [-a ADDR] [-r ROOT] [-d SRC:DST]... [-e NAME=VALUE]... [--net MODE] CMD [ARG...]
+//!     uitree-headless [-a ADDR] [-r ROOT] [-d SRC:DST]... [-m ADDR:DST]... [-e NAME=VALUE]... [--net MODE] CMD [ARG...]
 //!     uitree-headless -a ADDR
 //!
 //! It holds the tree on its own owner thread and pumps when a 9P thread
@@ -38,7 +38,7 @@ const Handle = tree.Handle;
 const Err = ninep.fs.Err;
 
 const usage =
-    \\usage: uitree-headless [--check-render] [-a ADDR] [-r ROOT] [-d SRC:DST]... [-e NAME=VALUE]... [--net MODE] CMD [ARG...]
+    \\usage: uitree-headless [--check-render] [-a ADDR] [-r ROOT] [-d SRC:DST]... [-m ADDR:DST]... [-e NAME=VALUE]... [--net MODE] CMD [ARG...]
     \\       uitree-headless -a ADDR
     \\
 ;
@@ -78,7 +78,8 @@ fn parseArgs(a: std.mem.Allocator, args: []const []const u8) !Options {
             try o.addrs.append(a, v);
         } else if (std.mem.eql(u8, s, "-r")) {
             o.root = v;
-        } else if (std.mem.eql(u8, s, "-d")) {
+        } else if (std.mem.eql(u8, s, "-d") or std.mem.eql(u8, s, "-m")) {
+            // -m ADDR:DST: a 9P server, mounted in the app's namespace.
             try o.dirs.append(a, UitStr.of(v));
         } else if (std.mem.eql(u8, s, "-e")) {
             if (std.mem.indexOfScalar(u8, v, '=') == null) return error.Usage;

@@ -1,0 +1,2 @@
+type    window-controls  tier=component  since=1.0
+child   none

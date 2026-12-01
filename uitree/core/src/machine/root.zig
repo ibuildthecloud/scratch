@@ -76,6 +76,32 @@ pub const Runner = struct {
         return out;
     }
 
+    /// A `dirs` entry that names a 9P server rather than a host path, as
+    /// h9's `--url` value (`unix:///PATH:DST`, `tcp://HOST:PORT:DST`, …), or
+    /// null. A Plan 9 dial string (`unix!PATH`, `tcp!HOST!PORT`), the
+    /// form `-a` takes, becomes the URL.
+    fn urlMount(ar: std.mem.Allocator, d: []const u8) !?[]const u8 {
+        if (comptime !available) return null;
+        const mount = h9.policy.mount;
+        // Any scheme is h9's to accept or refuse (ws://, https:// too).
+        if (mount.scheme(d) != null) return d;
+        const dial = std.mem.startsWith(u8, d, "unix!") or std.mem.startsWith(u8, d, "tcp!");
+        const i = mount.dstStart(d) orelse return if (dial) error.MountNeedsDestination else null;
+        const src = d[0..i];
+        const rest = d[i..];
+        if (std.mem.startsWith(u8, src, "unix!")) {
+            return try std.fmt.allocPrint(ar, "unix://{s}{s}", .{ src["unix!".len..], rest });
+        }
+        if (std.mem.startsWith(u8, src, "tcp!")) {
+            var it = std.mem.splitScalar(u8, src["tcp!".len..], '!');
+            const host = it.next() orelse return error.BadDir;
+            const port = it.next() orelse return error.BadDir;
+            if (it.next() != null) return error.BadDir;
+            return try std.fmt.allocPrint(ar, "tcp://{s}:{s}{s}", .{ host, port, rest });
+        }
+        return null;
+    }
+
     fn real(r: *Runner, p: []const u8) ![]const u8 {
         return std.Io.Dir.cwd().realPathFileAlloc(r.io(), p, r.arena.allocator()) catch error.NotFound;
     }
@@ -96,6 +122,13 @@ pub const Runner = struct {
         var linux = false;
         for (try list(ar, args.dirs, args.n_dirs)) |d| {
             var why: []const u8 = "";
+            if (try urlMount(ar, d)) |u| {
+                // A 9P server (`unix!PATH:DST`, `tcp!HOST!PORT:DST` or
+                // h9's `unix:///PATH:DST`), mounted as $ui itself is.
+                const mt = h9.Mount.parse(ar, .url, u, &why) catch return error.BadDir;
+                try mounts.append(ar, mt);
+                continue;
+            }
             var mt = h9.Mount.parse(ar, .dir, d, &why) catch return error.BadDir;
             mt.src = try r.real(mt.src);
             if (std.mem.eql(u8, mt.dst, "#L") or std.mem.startsWith(u8, mt.dst, "#L/")) linux = true;

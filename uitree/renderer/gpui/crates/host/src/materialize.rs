@@ -202,6 +202,10 @@ pub(crate) fn element_except(
             em.event("scroll", &[("dx", &num(d.x)), ("dy", &num(d.y))]);
         });
     }
+    // `window-drag=on`: the node moves its window (window_drag.rs).
+    if node.text("window-drag").is_some_and(|v| v.trim() == "on") {
+        el = crate::window_drag::apply(el);
+    }
     // `tooltip`: drawn with the window's overlays, as a `tooltip` overlay
     // anchored here with its defaults (overlays::tooltip::node_tips).
     if node.text("tooltip").is_some_and(|t| !t.trim().is_empty()) {

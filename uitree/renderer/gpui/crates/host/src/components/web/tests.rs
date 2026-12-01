@@ -56,7 +56,7 @@ fn bridge_messages_and_results(cx: &mut TestAppContext) {
     s.ipc(r#"{"k":"message","body":"hello page"}"#);
     s.ipc(r#"{"k":"message","body":"again"}"#);
     s.ipc(r#"{"k":"result","n":"3","ok":true,"body":"Title"}"#);
-    s.loaded();
+    s.loaded(None);
     s.title("Title");
     h.settle();
     let ev = h.events(&mut sub);

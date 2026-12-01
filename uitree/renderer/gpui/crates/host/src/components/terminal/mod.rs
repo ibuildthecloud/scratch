@@ -320,6 +320,9 @@ impl Component for Terminal {
         // `bg=` shows where cells have no background of their own).
         let base = div().flex().flex_col().flex_1().w_full().min_h(gpui::px(0.)).overflow_hidden();
         let el = rcx.element_except(node, base, &[]);
+        // The mouse pointer is the normal arrow, as in other terminals
+        // (selecting still works); a `cursor-…` style word picks another.
+        let pointer = rcx.style_of(node).base.mouse_cursor.unwrap_or(gpui::CursorStyle::Arrow);
         let Some(ent) = rcx.state::<TermState>(node) else { return el.into_any_element() };
         let focus = rcx.focus_handle(node);
 
@@ -390,7 +393,7 @@ impl Component for Terminal {
             .on_mouse_up(MouseButton::Right, on_up)
             .on_mouse_move(on_move)
             .on_scroll(on_wheel)
-            .cursor(gpui::CursorStyle::IBeam)
+            .cursor(pointer)
             .child(inner)
             .into_any_element()
     }

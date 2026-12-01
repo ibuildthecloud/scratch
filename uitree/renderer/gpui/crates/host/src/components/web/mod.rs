@@ -182,8 +182,13 @@ impl Sink {
         }
     }
 
-    pub(crate) fn loaded(&self) {
-        self.em.event("load", &[("ok", "on")]);
+    /// The page finished loading; `url` is the top frame's address where
+    /// the engine reports it (not an iframe's, as `navigate` can be).
+    pub(crate) fn loaded(&self, url: Option<&str>) {
+        match url {
+            Some(u) => self.em.event("load", &[("ok", "on"), ("url", u)]),
+            None => self.em.event("load", &[("ok", "on")]),
+        }
     }
 
     pub(crate) fn title(&self, t: &str) {

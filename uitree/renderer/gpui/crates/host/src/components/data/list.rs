@@ -41,6 +41,9 @@ pub(crate) struct ListData {
     selectable: bool,
     loading: bool,
     item_size: Option<f32>,
+    /// The row Kit last selected (it tells the delegate before `confirm`,
+    /// which can't read the list: Kit is updating it then).
+    cursor: Option<IndexPath>,
     /// Item count when `scrolled_to_end` was last sent, so it goes once per page.
     asked_at: Option<usize>,
     w_items: Watch,
@@ -61,6 +64,7 @@ impl ListData {
             selectable: false,
             loading: false,
             item_size: None,
+            cursor: None,
             asked_at: None,
             w_items: Watch::default(),
             w_fields: Watch::default(),
@@ -218,6 +222,7 @@ impl ListDelegate for ListData {
         _: &mut Window,
         _: &mut Context<ListState<Self>>,
     ) {
+        self.cursor = ix;
         if !self.selectable || self.multiple {
             return;
         }
@@ -232,11 +237,11 @@ impl ListDelegate for ListData {
         self.set_selection(ids);
     }
 
-    fn confirm(&mut self, _: bool, _: &mut Window, cx: &mut Context<ListState<Self>>) {
+    fn confirm(&mut self, _: bool, _: &mut Window, _: &mut Context<ListState<Self>>) {
         if !self.selectable || !self.multiple {
             return;
         }
-        let Some(ix) = cx.entity().read(cx).selected_index() else {
+        let Some(ix) = self.cursor else {
             return;
         };
         let Some(e) = self.entry(ix).filter(|e| !e.disabled) else {

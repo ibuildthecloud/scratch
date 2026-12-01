@@ -26,9 +26,9 @@ impl Surface {
             .with_devtools(true)
             .with_initialization_script(super::bridge(SEND))
             .with_ipc_handler(move |req| s1.ipc(req.body()))
-            .with_on_page_load_handler(move |ev, _url| {
+            .with_on_page_load_handler(move |ev, url| {
                 if matches!(ev, wry::PageLoadEvent::Finished) {
-                    s2.loaded();
+                    s2.loaded(Some(&url));
                 }
             })
             .with_document_title_changed_handler(move |t| s3.title(&t))

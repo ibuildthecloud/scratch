@@ -10,3 +10,4 @@ event   expand  kind=action
 event   open    kind=action
 child   none
 file    items  format=tree-items
+event   drop    kind=request  attrs=drag,item

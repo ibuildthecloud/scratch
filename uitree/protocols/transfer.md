@@ -45,6 +45,17 @@ $ui/drag/7/
                    (N from 0, in the order of data/file)
 ```
 
+A component made of parts says which part is under the pointer with
+`item=ID`, an ID from its own data file: an `icon-view`'s icon, or a
+`tree`'s folder (the folder row under the pointer, or the parent of the
+file row under it, highlighted with its rows while the drag is over the
+tree; no `item=` over a top-level file or no row). A file tree takes a drop
+into the folder it lands in:
+
+```text
+drop - files win=main drag=9 types=file pt=80,140 item=/src/docs seq=302
+```
+
 The client reads what it wants, then answers `accept seq=301 [op=copy|move]`
 or `refuse seq=301` on the node's `ctl`. With no answer, the drop is
 refused. `drag/7` goes away once the request is answered and the reads
@@ -60,6 +71,12 @@ offers to `$ui/drag/8/data/TYPE` (and, for files, the handle names in
 after the drag begins, since bytes are only fetched at the drop. When it
 ends: `dragend KEY PATH drag=8 result=dropped|cancelled op=copy|move`. A
 `move` tells the source it may delete its original.
+
+A host that can't hand a drag to the platform keeps it inside the
+window (the GPUI host: its toolkit starts platform drags only on Wayland,
+and only for real host paths). A client that must give files to the user
+then saves them where the user looks, through a save dialog
+([shell.md](shell.md#dialogs)) or a host directory it was given.
 
 ### Between apps
 

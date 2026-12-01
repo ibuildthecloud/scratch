@@ -693,6 +693,9 @@ pub const Tree = struct {
             // Pty mode follows the prop (term.zig): on opens a pair, off
             // closes its master.
             if (!props_only and on.ty == nn.ty and on.isOn("pty") != nn.isOn("pty")) t.termPty(nn);
+            // A fixed grid follows `gridcols` and `gridrows`.
+            if (!props_only and on.ty == nn.ty and (!std.mem.eql(u8, on.value("gridcols"), nn.value("gridcols")) or
+                !std.mem.eql(u8, on.value("gridrows"), nn.value("gridrows")))) try t.termGrid(nn);
             if (any and !props_only) if (new.winOfRoot(nn.root)) |w| try t.addDirty(w.nameStr());
         }
         if (!props_only) {
@@ -1251,7 +1254,20 @@ pub const Tree = struct {
         if (!std.mem.eql(u8, n.ty.name, termm.type_name)) return;
         const sb = std.fmt.parseInt(u32, std.mem.trim(u8, n.value("scrollback"), " \t\r\n"), 10) catch 10_000;
         try t.terms.add(n.id, .{ .scrollback = sb });
+        try t.termGrid(n);
         t.termPty(n);
+    }
+
+    /// The grid the app fixed with `gridcols` and `gridrows` (0 or empty
+    /// follows the renderer). A new size sends `resize`.
+    fn termGrid(t: *Tree, n: *const Node) Error!void {
+        if (!std.mem.eql(u8, n.ty.name, termm.type_name)) return;
+        const dim = struct {
+            fn f(v: []const u8) u16 {
+                return std.fmt.parseInt(u16, std.mem.trim(u8, v, " \t\r\n"), 10) catch 0;
+            }
+        }.f;
+        if (try t.terms.setGrid(n.id, dim(n.value("gridcols")), dim(n.value("gridrows")))) try t.termResized(n.id);
     }
 
     fn termPty(t: *Tree, n: *const Node) void {
@@ -1336,7 +1352,11 @@ pub const Tree = struct {
             }
         }.f;
         const changed = try t.terms.resize(h, .{ .cols = clamp(cols), .rows = clamp(rows), .cell_w_px = clamp(cw), .cell_h_px = clamp(ch) });
-        if (!changed) return;
+        if (changed) try t.termResized(h);
+    }
+
+    /// Sends `resize cols=C rows=R` with the terminal's grid.
+    fn termResized(t: *Tree, h: Handle) Error!void {
         var cb: [16]u8 = undefined;
         var rb: [16]u8 = undefined;
         const sz = t.terms.owned(h).?.eng.size();
@@ -2900,6 +2920,9 @@ const Tx = struct {
             if (eq(u8, name, "tag") or eq(u8, name, "context")) {
                 value = trimmed(value);
                 if (std.mem.indexOfAny(u8, value, " \t\n") != null) return tx.fail(.bad_value, "{s}: one word", .{name});
+            } else if (eq(u8, name, "window-drag")) {
+                value = trimmed(value);
+                if (!eq(u8, value, "on") and !eq(u8, value, "off") and value.len != 0) return tx.fail(.bad_value, "window-drag: on or off", .{});
             }
         } else {
             const prop = n.ty.prop(name).?;

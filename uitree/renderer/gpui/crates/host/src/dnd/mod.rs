@@ -17,9 +17,17 @@
 //! offer and sends `dragstart`, and `UIT_DRAG_END` (with
 //! `result=dropped|cancelled`) sends `dragend` and ends it.
 //!
-//! Drags out of the window to the platform are not offered in v1.
+//! **Where in the target.** A component whose node is a drop target can
+//! say which of its parts is under the pointer (a `tree`'s row) with
+//! [`set_drop_item`] while the drag moves; the drop then carries
+//! `item=ID`, which the core passes on in the `drop` request.
+//!
+//! Drags out of the window to the platform are not offered. gpui-pre
+//! promotes an in-app drag to a platform one only on Wayland (its
+//! `start_external_drag`; X11, macOS and Windows return false), and only
+//! for real host paths, which a client's offer isn't.
 
-use std::cell::Cell;
+use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
 use gpui::{
@@ -64,10 +72,50 @@ pub(crate) fn file_attrs(paths: &[std::path::PathBuf]) -> Vec<(String, String)> 
 
 
 
+thread_local! {
+    /// The part of a drop target under the pointer, as its component last
+    /// said: (target, item ID).
+    static DROP_ITEM: RefCell<Option<(Node, String)>> = const { RefCell::new(None) };
+}
+
+/// Notes the part of drop target `target` under the pointer (`None`: no
+/// part, or the pointer left it). A drop on `target` sends it as `item=`.
+pub(crate) fn set_drop_item(target: Node, item: Option<String>) {
+    DROP_ITEM.with(|d| {
+        let mut d = d.borrow_mut();
+        match item {
+            Some(id) => *d = Some((target, id)),
+            None => {
+                if d.as_ref().is_some_and(|(n, _)| *n == target) {
+                    *d = None;
+                }
+            }
+        }
+    });
+}
+
+/// Takes the item noted for `target`, if any.
+fn take_drop_item(target: Node) -> Option<String> {
+    DROP_ITEM.with(|d| {
+        let mut d = d.borrow_mut();
+        if d.as_ref().is_some_and(|(n, _)| *n == target) { d.take().map(|(_, id)| id) } else { None }
+    })
+}
+
+/// Whether a node is a drop target (a `drop` file, or `drop` in `on`).
+pub(crate) fn is_target(node: &NodeView) -> bool {
+    !accepts(node).is_empty() || node.on_words().iter().any(|w| w == "drop")
+}
+
 fn drop_at(host: &Inner, target: Node, n: u64, pos: Point<Pixels>, attrs: &[(&str, &str)]) {
     let (x, y) = (f32::from(pos.x), f32::from(pos.y));
+    let item = take_drop_item(target);
+    let mut all: Vec<(&str, &str)> = attrs.to_vec();
+    if let Some(id) = &item {
+        all.push(("item", id.as_str()));
+    }
     if let Ok(core) = host.core.try_borrow() {
-        let _ = core.drag(DragKind::Drop, n, target, x, y, attrs);
+        let _ = core.drag(DragKind::Drop, n, target, x, y, &all);
     }
 }
 

@@ -5,13 +5,19 @@
 //! re-reads dirty rows and reshapes only those; paint draws, in order, run
 //! backgrounds, the selection, text, box-drawing quads, the IME
 //! composition and the cursor.
+//!
+//! The grid is the core's: the fitted one, unless the app fixed it
+//! (`gridcols`, `gridrows`). A fixed grid is drawn from the box's top left
+//! and clipped to the box; where it ends inside the box, a faint line
+//! marks its edge.
 
 use std::collections::HashMap;
 
 use gpui::{
     App, Bounds, Element, ElementId, ElementInputHandler, Entity, FocusHandle, Font, FontStyle, FontWeight,
     GlobalElementId, Hsla, InspectorElementId, IntoElement, LayoutId, PaintQuad, Pixels, ShapedLine, SharedString,
-    StrikethroughStyle, Style, TextAlign, TextRun, UnderlineStyle, Window, fill, outline, point, px, relative, size,
+    ContentMask, StrikethroughStyle, Style, TextAlign, TextRun, UnderlineStyle, Window, fill, outline, point, px, relative,
+    size,
 };
 use gpui_component::ActiveTheme as _;
 use uitcore::{TermStyle, sys};
@@ -296,6 +302,17 @@ impl Element for TerminalElement {
 
         // Box drawing and overlines, over the text.
         let mut over = Vec::new();
+        // A fixed grid that ends inside the box: a faint line at its edge.
+        let (gc, gr) = grid.size();
+        let edge = look.fg.opacity(0.25);
+        if gc < cols {
+            let h = ch * gr.min(rows) as f32;
+            over.push(fill(Bounds::new(point(origin.x + cw * gc as f32, origin.y), size(px(1.), h)), edge));
+        }
+        if gr < rows {
+            let w = cw * gc.min(cols) as f32;
+            over.push(fill(Bounds::new(point(origin.x, origin.y + ch * gr as f32), size(w, px(1.))), edge));
+        }
         for (y, r) in rows_shaped.iter().enumerate() {
             for b in &r.boxes {
                 let (fg, _) = colors(&styles(b.style), &look);
@@ -385,7 +402,8 @@ impl Element for TerminalElement {
     ) {
         window.handle_input(&self.focus, ElementInputHandler::new(bounds, self.state.clone()), cx);
         let (cw, ch) = pp.cell;
-        window.paint_layer(bounds, |window| {
+        // A fixed grid larger than the box is clipped to it.
+        window.with_content_mask(Some(ContentMask { bounds }), |window| window.paint_layer(bounds, |window| {
             for q in pp.quads_under.drain(..) {
                 window.paint_quad(q);
             }
@@ -408,6 +426,6 @@ impl Element for TerminalElement {
             if let Some((at, line)) = pp.cursor_glyph.take() {
                 let _ = line.paint(at, ch, TextAlign::Left, None, window, cx);
             }
-        });
+        }));
     }
 }

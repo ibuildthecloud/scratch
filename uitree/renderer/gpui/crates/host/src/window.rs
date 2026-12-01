@@ -251,6 +251,8 @@ pub(crate) fn open(inner: &Rc<Inner>, win: &str, cx: &mut App) {
     let window_background = background(prop("transparent").as_deref());
     let clear = window_background != WindowBackgroundAppearance::Opaque;
     let click_through = prop("click-through").as_deref() == Some("on");
+    // `custom` too: the app draws its own bar (window-controls, window-drag).
+    let frameless = titlebar != "system";
     let options = WindowOptions {
         window_bounds: Some(WindowBounds::Windowed(bounds)),
         titlebar: if titlebar == "none" {
@@ -277,6 +279,9 @@ pub(crate) fn open(inner: &Rc<Inner>, win: &str, cx: &mut App) {
         window.set_background_appearance(window_background);
         if click_through {
             crate::passthrough::set(window, true);
+        }
+        if frameless {
+            crate::frameless::ensure(window);
         }
         crate::platform::apply_window_props(window, cx, &|k| platform_props.iter().find(|(p, _)| *p == k).map(|(_, v)| v.clone()));
         cx.new(|cx| WindowView::new(name, host, clear, window, cx))
@@ -321,6 +326,8 @@ pub(crate) fn ctl(inner: &Rc<Inner>, win: &str, cmd: &Ctl, cx: &mut App) {
                         });
                     }
                     "click-through" => crate::passthrough::set(window, v == "on"),
+                    // The OS window's title follows the window's `title`.
+                    "title" => window.set_window_title(v),
                     // top, fill, all-spaces, shadow (platform/).
                     _ => {
                         crate::platform::set_window_prop(window, cx, k, v);

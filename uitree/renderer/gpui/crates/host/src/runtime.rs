@@ -54,7 +54,7 @@ pub(crate) fn drain_input(inner: &Rc<Inner>, batch: Vec<Input>) {
                 if let Ok(core) = inner.core.try_borrow() {
                     let _ = core.mirror(node, &file, &value);
                 }
-                inner.forget_prop(node, &file);
+                inner.mirrored_prop(node, &file, &value);
             }
         }
     }
@@ -245,15 +245,18 @@ impl Inner {
         self.cache.borrow().get(&n).and_then(|c| c.revs.get(file).copied()).unwrap_or(0)
     }
 
-    /// Drops what the renderer copied of one prop (after a mirror, the
-    /// core's value is the one to read).
-    pub fn forget_prop(&self, n: Node, file: &str) {
-        if let Some(c) = self.cache.borrow_mut().get_mut(&n) {
-            c.props.remove(file);
-            c.lines.remove(file);
-            *c.revs.entry(file.to_string()).or_default() += 1;
-            c.style = None;
-        }
+    /// The renderer mirrored `value` to one prop: it's what the prop
+    /// reads from now on. (The core's own reads give the state the last
+    /// pump pinned until the next one, and it doesn't report the renderer's
+    /// mirrors back, so reading it here would keep the old value.)
+    pub fn mirrored_prop(&self, n: Node, file: &str, value: &[u8]) {
+        let mut cache = self.cache.borrow_mut();
+        let c = cache.entry(n).or_default();
+        let v = value.strip_suffix(b"\n").unwrap_or(value);
+        c.props.insert(file.to_string(), Some(Rc::from(v)));
+        c.lines.remove(file);
+        *c.revs.entry(file.to_string()).or_default() += 1;
+        c.style = None;
     }
 
     pub fn style_of(&self, node: &NodeView) -> Rc<ParsedStyle> {
@@ -599,6 +602,19 @@ pub fn run(opts: Options) -> i32 {
                 cx.quit();
             }
             return;
+        }
+        // -a: serve $ui to clients outside the machine too, before the app
+        // starts, so the address is there as soon as it's printed.
+        if let Some(addr) = opts.listen.as_deref() {
+            match inner.core.borrow_mut().listen_on(addr) {
+                Ok(dial) => eprintln!("uitree: listening on {dial}"),
+                Err(e) => {
+                    eprintln!("uitree: listen {addr}: {e}");
+                    EXIT.store(1, Ordering::SeqCst);
+                    cx.quit();
+                    return;
+                }
+            }
         }
         let argv: Vec<&str> = opts.argv.iter().map(String::as_str).collect();
         let dirs: Vec<&str> = opts.dirs.iter().map(String::as_str).collect();

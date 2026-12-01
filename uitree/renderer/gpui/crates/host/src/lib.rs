@@ -57,6 +57,7 @@ pub mod elements;
 pub mod spec;
 
 mod actions;
+mod frameless;
 mod materialize;
 mod passthrough;
 pub(crate) mod platform;
@@ -64,6 +65,7 @@ pub(crate) mod runtime;
 pub mod styling;
 mod theme;
 pub(crate) mod window;
+mod window_drag;
 
 #[cfg(any(test, feature = "test-support"))]
 pub mod testing;
@@ -99,6 +101,9 @@ pub struct Options {
     pub argv: Vec<String>,
     /// Build an N-node tree and measure, instead of running an app.
     pub bench: Option<usize>,
+    /// `-a ADDR`: also serve $ui on ADDR (`unix!PATH`, `tcp!HOST!PORT`),
+    /// for clients outside the app's machine, as uitree-headless -a does.
+    pub listen: Option<String>,
 }
 
 /// Every component the host knows: the element tier, each group, and canvas.

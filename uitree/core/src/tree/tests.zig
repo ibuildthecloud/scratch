@@ -432,7 +432,7 @@ test "node files and computed reads" {
     try tt.expectEqual(tree.Kind.readonly, (try snap.stat(f.a(), b ++ "/bounds")).kind);
     try tt.expectEqual(tree.Kind.dir, (try snap.stat(f.a(), b)).kind);
     try tt.expectEqualStrings("version ctl events trace keys clip clipdata file menu theme asset types style win app", try listNames(&f, ""));
-    try tt.expectEqualStrings("type order ctl events tree bounds style tag on context tooltip drop drag-types title bounds inner state focus over ok", try listNames(&f, R));
+    try tt.expectEqualStrings("type order ctl events tree bounds style tag on context tooltip drop drag-types window-drag title bounds inner state focus over ok", try listNames(&f, R));
     try tt.expectEqualStrings("main", try listNames(&f, "win"));
     // 0.2: over/ lists only its overlays.
     try tt.expectEqualStrings("", try listNames(&f, R ++ "/over"));

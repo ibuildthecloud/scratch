@@ -110,6 +110,13 @@ pub const Term = struct {
     focused: bool = false,
     /// Pty mode's pair, while `pty` is on and the machine gave one.
     pty: ?PtyConn = null,
+    /// The grid the renderer last fitted to the node's box, null until it
+    /// says (`uit_term_resize`).
+    fit: ?engine.Size = null,
+    /// The grid the app fixed with `gridcols` and `gridrows`; 0 follows
+    /// the renderer's fit.
+    fixed_cols: u16 = 0,
+    fixed_rows: u16 = 0,
 
     // ---- under mu
     mu: Io.Mutex = .init,
@@ -374,6 +381,24 @@ pub const Term = struct {
         defer t.unlock();
         defer t.hung_up = false;
         return t.hung_up;
+    }
+
+    /// Owner: sizes the engine to the renderer's fit with the app's fixed
+    /// dimensions over it (before the renderer says, the engine's own size
+    /// stands in for the fit). `always` resizes even when the grid is the
+    /// same, for a new cell size. True if the grid changed.
+    fn applySize(t: *Term, always: bool) Allocator.Error!bool {
+        const before = t.eng.size();
+        var sz = t.fit orelse before;
+        if (t.fixed_cols > 0) sz.cols = t.fixed_cols;
+        if (t.fixed_rows > 0) sz.rows = t.fixed_rows;
+        if (!always and sz.cols == before.cols and sz.rows == before.rows) return false;
+        try t.eng.resize(sz);
+        const after = t.eng.size();
+        // TIOCSWINSZ: SIGWINCH for the program if the size changed.
+        if (t.pty) |p| p.resize(p.ctx, after);
+        t.bump();
+        return before.cols != after.cols or before.rows != after.rows;
     }
 
     fn deinitOwner(t: *Term) void {
@@ -703,16 +728,23 @@ pub const Terms = struct {
         t.eng.scroll(.bottom);
     }
 
-    /// Owner: the renderer's grid. True if the size changed.
+    /// Owner: the renderer's grid. True if the size changed. A dimension
+    /// the app fixed (`gridcols`, `gridrows`) stays as the app said; the
+    /// renderer's cell size is taken either way.
     pub fn resize(ts: *Terms, h: Handle, sz: engine.Size) Allocator.Error!bool {
         const t = ts.owned(h) orelse return false;
-        const before = t.eng.size();
-        try t.eng.resize(sz);
-        const after = t.eng.size();
-        // TIOCSWINSZ: SIGWINCH for the program if the size changed.
-        if (t.pty) |p| p.resize(p.ctx, after);
-        t.bump();
-        return before.cols != after.cols or before.rows != after.rows;
+        t.fit = sz;
+        return t.applySize(true);
+    }
+
+    /// Owner: the grid the app fixed, 0 for a dimension that follows the
+    /// renderer. True if the size changed.
+    pub fn setGrid(ts: *Terms, h: Handle, cols: u16, rows: u16) Allocator.Error!bool {
+        const t = ts.owned(h) orelse return false;
+        if (t.fixed_cols == cols and t.fixed_rows == rows) return false;
+        t.fixed_cols = cols;
+        t.fixed_rows = rows;
+        return t.applySize(false);
     }
 
     /// Owner: a press, release or move. True when the program took it

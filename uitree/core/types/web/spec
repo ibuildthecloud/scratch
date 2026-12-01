@@ -8,7 +8,7 @@ verb    forward                         class=activate
 verb    eval     n=N script=TEXT        class=author
 file    message  format=bytes
 file    result   format=bytes
-event   load      kind=state   attrs=ok
+event   load      kind=state   attrs=ok,url
 event   title     kind=state
 event   navigate  kind=action  attrs=allowed
 event   message   kind=action  attrs=n

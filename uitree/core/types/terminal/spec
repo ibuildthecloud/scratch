@@ -5,6 +5,8 @@ prop    screen      text    file readonly
 prop    selection   text    file readonly
 prop    cols        number  readonly
 prop    rows        number  readonly
+prop    gridcols    number  default=0  min=0  max=1000
+prop    gridrows    number  default=0  min=0  max=1000
 prop    title       text    readonly
 prop    cwd         text    readonly
 prop    scrollback  number  default=10000  min=0

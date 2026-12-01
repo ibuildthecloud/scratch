@@ -46,6 +46,7 @@ pub fn register(reg: &mut ComponentRegistry) {
     reg.add(PaginationNode);
     reg.add(StepperNode);
     reg.add(TitleBarNode);
+    reg.add(WindowControlsNode);
     reg.add(ToolbarNode);
     reg.add(StatusBarNode);
     reg.add(LinkNode);
@@ -392,12 +393,24 @@ impl Component for SidebarNode {
                     em.event("collapse", &[("value", v)]);
                 })
         });
-        let head = gpui_component::h_flex()
-            .w_full()
-            .gap_2()
-            .justify_between()
-            .children(header.filter(|_| !collapsed))
-            .children(toggle);
+        // Collapsed, the rail is icon-wide: the header (an app's logo, say)
+        // stacks above the toggle instead of beside it. The client trims the
+        // header to what fits (handlers on `collapse`).
+        let head = if collapsed {
+            gpui_component::v_flex()
+                .w_full()
+                .gap_2()
+                .items_center()
+                .children(header)
+                .children(toggle)
+        } else {
+            gpui_component::h_flex()
+                .w_full()
+                .gap_2()
+                .justify_between()
+                .children(header)
+                .children(toggle)
+        };
         let mut sb = Sidebar::new(part_id(node, "sidebar"))
             .side(side)
             .collapsible(if collapsible {
@@ -599,6 +612,122 @@ impl Component for TitleBarNode {
             });
         rcx.element(node).child(bar).into_any_element()
     }
+}
+
+/// `window-controls`: minimize, maximize and close for a window without the
+/// system's frame (`titlebar=custom` or `none`), where the app draws its
+/// own title bar. Per platform:
+///
+/// - macOS: nothing. With `titlebar=custom` the system draws its own
+///   traffic lights at the window's top left.
+/// - Windows: the three buttons, each its native control area, so Windows
+///   hit-tests them itself (snap layouts on maximize, the close request).
+/// - Linux: the buttons the desktop's layout puts on the right (else the
+///   left), in its order, as far as the window manager allows them.
+///
+/// With `titlebar=system` the frame has the buttons already, and the node
+/// draws nothing.
+struct WindowControlsNode;
+impl Component for WindowControlsNode {
+    stateless!("window-controls");
+    fn render(&self, rcx: &mut RenderCx, node: &NodeView) -> AnyElement {
+        let framed = node
+            .host
+            .window_root(node.win())
+            .and_then(|r| r.text("titlebar"))
+            .is_none_or(|t| matches!(t.trim(), "" | "system"));
+        let el = rcx.element(node).flex().flex_row().items_center().flex_shrink_0().h_full();
+        if framed || cfg!(target_os = "macos") || cfg!(target_family = "wasm") {
+            return el.into_any_element();
+        }
+        let supported = rcx.window().window_controls();
+        let maximized = rcx.window().is_maximized();
+        let buttons: Vec<gpui::WindowButton> = window_buttons(rcx.cx_ref())
+            .into_iter()
+            .filter(|b| match b {
+                gpui::WindowButton::Minimize => supported.minimize,
+                gpui::WindowButton::Maximize => supported.maximize,
+                gpui::WindowButton::Close => true,
+            })
+            .collect();
+        let host = node.host.clone();
+        let win = node.win().to_string();
+        let kids: Vec<AnyElement> =
+            buttons.into_iter().map(|b| window_control(b, maximized, host.clone(), win.clone(), rcx.cx_ref()).into_any_element()).collect();
+        el.children(kids).into_any_element()
+    }
+}
+
+/// The buttons to draw, in order.
+fn window_buttons(_cx: &App) -> Vec<gpui::WindowButton> {
+    #[cfg(target_os = "linux")]
+    {
+        let l = _cx.button_layout().unwrap_or_else(gpui::WindowButtonLayout::linux_default);
+        let right: Vec<_> = l.right.into_iter().flatten().collect();
+        if right.is_empty() { l.left.into_iter().flatten().collect() } else { right }
+    }
+    #[cfg(not(target_os = "linux"))]
+    {
+        vec![gpui::WindowButton::Minimize, gpui::WindowButton::Maximize, gpui::WindowButton::Close]
+    }
+}
+
+fn window_control(
+    b: gpui::WindowButton,
+    maximized: bool,
+    host: std::rc::Rc<crate::runtime::Inner>,
+    win: String,
+    cx: &App,
+) -> impl IntoElement {
+    use gpui::{InteractiveElement as _, WindowButton as B, WindowControlArea as A, div, px};
+    use gpui_component::ActiveTheme as _;
+    let (id, icon, _area) = match b {
+        B::Minimize => ("minimize", IconName::WindowMinimize, A::Min),
+        B::Maximize if maximized => ("restore", IconName::WindowRestore, A::Max),
+        B::Maximize => ("maximize", IconName::WindowMaximize, A::Max),
+        B::Close => ("close", IconName::WindowClose, A::Close),
+    };
+    let t = cx.theme();
+    let close = matches!(b, B::Close);
+    let (hover_bg, hover_fg, active_bg) = if close {
+        (t.danger, t.danger_foreground, t.danger_active)
+    } else {
+        (t.secondary_hover, t.secondary_foreground, t.secondary_active)
+    };
+    // Windows' caption buttons are 46 wide; elsewhere square with the bar.
+    let w = if cfg!(target_os = "windows") { px(46.) } else { px(34.) };
+    let el = div()
+        .id(id)
+        .flex()
+        .w(w)
+        .h_full()
+        .flex_shrink_0()
+        .justify_center()
+        .items_center()
+        .text_color(t.foreground)
+        .hover(move |s| s.bg(hover_bg).text_color(hover_fg))
+        .active(move |s| s.bg(active_bg).text_color(hover_fg));
+    // Windows: the system handles the press in its control area.
+    #[cfg(target_os = "windows")]
+    let el = el.window_control_area(_area);
+    #[cfg(not(target_os = "windows"))]
+    let el = el
+        .on_mouse_down(gpui::MouseButton::Left, |_, window, cx| {
+            // Not a window-drag press, and not a click on what's behind.
+            window.prevent_default();
+            cx.stop_propagation();
+        })
+        .on_click(move |_, window, cx| {
+            cx.stop_propagation();
+            match b {
+                B::Minimize => window.minimize_window(),
+                B::Maximize => window.zoom_window(),
+                B::Close => request_window_close(&host, &win),
+            }
+        });
+    #[cfg(target_os = "windows")]
+    let _ = (host, win);
+    el.child(Icon::new(icon).small())
 }
 
 /// A window `close` request, as the system title bar's close button sends.
